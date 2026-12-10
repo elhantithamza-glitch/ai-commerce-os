@@ -231,6 +231,27 @@ class PostgresTaskQueue:
             rows = cursor.fetchall()
         return [self._record(row) for row in rows]
 
+    def retry_failed(self, job_id: str, user_id: str) -> JobRecord | None:
+        """Requeue only failed, read-only research jobs owned by the caller."""
+        if not user_id.strip():
+            raise ValueError("user_id must be non-empty")
+        now = self._now()
+        with self._connection_factory() as connection, connection.cursor(row_factory=dict_row) as cursor:
+            cursor.execute(
+                """
+                UPDATE jobs
+                   SET status = 'queued', attempts = 0, available_at = %s,
+                       lease_token = NULL, locked_until = NULL, result = NULL,
+                       last_error = NULL, updated_at = %s
+                 WHERE job_id = %s AND user_id = %s
+                   AND status = 'failed' AND task_type = 'research.prepare'
+                RETURNING *
+                """,
+                (now, now, job_id, user_id),
+            )
+            row = cursor.fetchone()
+        return self._record(row) if row else None
+
     def cancel(self, job_id: str, user_id: str) -> bool:
         with self._connection_factory() as connection, connection.cursor(row_factory=dict_row) as cursor:
             cursor.execute(
