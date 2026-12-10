@@ -1,3 +1,5 @@
+# ruff: noqa: I001
+
 from app.connectors.types import ConnectorStatus
 from app.integrations.shopify import ShopifyConfig, ShopifyConnector
 from app.integrations.shopify.connector import ShopifyAPIError
