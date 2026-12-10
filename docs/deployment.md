@@ -17,6 +17,12 @@
 - This is a single-process, single-job-at-a-time worker. Concurrency scaling, health/metrics endpoints, and dead-letter handling remain outstanding.
 - Do not put access tokens, payment details, or other secrets in job payloads.
 
+## Task API
+- `POST /v1/jobs` enqueues only `research.prepare` and returns HTTP 202.
+- `GET /v1/jobs/{job_id}` returns status only to the owning JWT subject.
+- `POST /v1/jobs/{job_id}/cancel` cancels only queued jobs owned by the caller.
+- The API runtime and worker share the same PostgreSQL queue. The task is validation/acknowledgement only; it does not run external research.
+
 ## Approval engine
 - See [approvals.md](approvals.md) for owner-scoped approval endpoints, single-use payload-bound approvals, and the audit history endpoint.
 - Approval events are written in the same database transaction as proposal, decision, and consumption changes.
