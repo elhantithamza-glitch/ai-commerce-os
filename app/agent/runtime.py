@@ -34,6 +34,9 @@ class AgentRuntime:
                     approval = approvals.get(step.tool_name)
                     if approval is None:
                         raise PermissionError("Explicit approval is required for this tool")
+                    expected_action = tool.approval_action
+                    if not expected_action or approval.action_type != expected_action:
+                        raise PermissionError("Approval does not match the requested action")
                     require_approval(approval)
                 result = self.registry.invoke(
                     step.tool_name,
