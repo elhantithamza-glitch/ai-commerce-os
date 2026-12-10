@@ -1,7 +1,8 @@
 # Deployment foundation
 
 ## Runtime
-- Apply `migrations/001_initial.sql` to PostgreSQL before starting the API.
+- Apply `migrations/001_initial.sql` and `migrations/002_task_queue.sql` to PostgreSQL before starting the API.
+- The PostgreSQL task queue is a library component only; no worker process is started by the API runtime yet.
 - Configure `DATABASE_URL`, `AI_COMMERCE_JWT_SECRET` (at least 32 random bytes), and an identity provider issuing HS256 JWTs with `sub` and `exp`.
 - Configure `AI_COMMERCE_JWT_ISSUER` and `AI_COMMERCE_JWT_AUDIENCE` to match the issuer and audience when available.
 - Start with `uvicorn app.api.runtime:create_runtime_app --factory --host 0.0.0.0 --port $PORT`.
