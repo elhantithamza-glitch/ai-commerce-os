@@ -1,6 +1,6 @@
 import pytest
 
-from app.agent.models import AgentTask, TaskStatus, StepStatus
+from app.agent.models import AgentTask, StepStatus, TaskStatus, TaskStep
 from app.agent.planner import plan_task
 from app.agent.runtime import AgentRuntime
 from app.agent.tools import ToolRegistry, ToolSpec
@@ -51,13 +51,10 @@ def test_runtime_executes_allow_listed_read_only_step():
 
 def test_runtime_requires_approved_action_record_for_side_effect():
     registry = ToolRegistry()
-    registry.register(ToolSpec("orders.refund", lambda args: {"ok": True}, side_effecting=True))
-    from app.agent.models import TaskStep
-    from app.agent.models import AgentTask as Task
-
-    task = Task.create("owner", "refund order")
-    task = Task(task.task_id, task.user_id, task.request, TaskStatus.PLANNED,
-                (TaskStep("Refund", "orders.refund", {"order_id": "123"}),), task.created_at)
+    registry.register(ToolSpec("orders.refund", lambda args: {"ok": True}, side_effecting=True, approval_action="refund"))
+    task = AgentTask.create("owner", "refund order")
+    task = AgentTask(task.task_id, task.user_id, task.request, TaskStatus.PLANNED,
+                     (TaskStep("Refund", "orders.refund", {"order_id": "123"}),), task.created_at)
     runtime = AgentRuntime(registry)
     blocked = runtime.run(task)
     assert blocked.status is TaskStatus.FAILED
