@@ -174,6 +174,12 @@ class MemoryApprovalRepository:
         item["status"] = "approved" if approve else "rejected"
         return True
 
+    def events_for_owner(self, owner_id, limit=100):
+        return [
+            {"action_id": item["action_id"], "event_type": item["status"]}
+            for item in self.items.values() if item["owner_id"] == owner_id
+        ][:limit]
+
 
 def test_approval_api_is_owner_scoped_and_requires_verified_jwt(monkeypatch):
     secret = "test-signing-secret-at-least-32-bytes"
@@ -223,3 +229,34 @@ def test_approval_api_fails_closed_without_storage(monkeypatch):
         "/v1/approvals", headers={"Authorization": f"Bearer {token}"}
     )
     assert response.status_code == 503
+
+
+def test_approval_event_api_is_owner_scoped_and_validates_limit(monkeypatch):
+    secret = "test-signing-secret-at-least-32-bytes"
+    monkeypatch.setenv("AI_COMMERCE_JWT_SECRET", secret)
+    repository = MemoryApprovalRepository()
+    client = TestClient(create_app(ConnectorRegistry(), approval_repository=repository))
+    owner = make_jwt(secret, "owner-a")
+    other = make_jwt(secret, "owner-b")
+
+    client.post(
+        "/v1/approvals",
+        headers={"Authorization": f"Bearer {owner}"},
+        json={"action_type": "store.publish", "payload": {"sku": "SKU-1"}},
+    )
+    own = client.get(
+        "/v1/approval-events",
+        headers={"Authorization": f"Bearer {owner}"},
+    )
+    foreign = client.get(
+        "/v1/approval-events",
+        headers={"Authorization": f"Bearer {other}"},
+    )
+    invalid = client.get(
+        "/v1/approval-events?limit=201",
+        headers={"Authorization": f"Bearer {owner}"},
+    )
+    assert own.status_code == 200
+    assert own.json()["events"][0]["event_type"] == "proposed"
+    assert foreign.json() == {"events": []}
+    assert invalid.status_code == 422
