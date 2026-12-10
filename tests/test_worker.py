@@ -180,3 +180,25 @@ def test_approved_handler_requires_repository_and_complete_payload():
     Worker(queue, registry).run_once()
     assert approvals.calls == []
     assert queue.failed == [("job-1", "lease-1", "PermissionError")]
+
+
+def test_approved_handler_rejects_action_type_not_matching_registered_handler():
+    approvals = FakeApprovalRepository()
+    registry = HandlerRegistry(approvals)
+    effects = []
+    registry.register_approved(
+        TaskHandler("store.publish", lambda job: effects.append("ran") or {}, side_effecting=True)
+    )
+    queue = FakeQueue(make_job(
+        task_type="store.publish",
+        payload={
+            "approval_id": "approval-123",
+            "action_type": "store.delete",
+            "action_payload": {"listing_id": "listing-1"},
+        },
+    ))
+
+    Worker(queue, registry).run_once()
+    assert approvals.calls == []
+    assert effects == []
+    assert queue.failed == [("job-1", "lease-1", "PermissionError")]
