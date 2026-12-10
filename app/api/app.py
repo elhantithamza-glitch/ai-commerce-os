@@ -136,6 +136,17 @@ def create_app(
     ) -> dict[str, list[dict]]:
         return {"approvals": repository.list_for_owner(owner_id)}
 
+    @api.get("/v1/approval-events", tags=["approvals"])
+    def list_approval_events(
+        owner_id: Annotated[str, Depends(get_current_owner)],
+        repository: Annotated[PostgresApprovalRepository, Depends(approvals)],
+        limit: int = 100,
+    ) -> dict[str, list[dict]]:
+        try:
+            return {"events": repository.events_for_owner(owner_id, limit=limit)}
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from None
+
     @api.post("/v1/approvals", status_code=201, tags=["approvals"])
     def propose_approval(
         payload: ProposeApprovalRequest,
