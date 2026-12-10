@@ -20,7 +20,7 @@ class EbayConfig:
     scopes: tuple[str, ...]
 
     @classmethod
-    def from_env(cls) -> "EbayConfig":
+    def from_env(cls) -> EbayConfig:
         environment = os.getenv("EBAY_ENVIRONMENT", "sandbox").lower()
         if environment not in {"sandbox", "production"}:
             raise ValueError("EBAY_ENVIRONMENT must be sandbox or production")
