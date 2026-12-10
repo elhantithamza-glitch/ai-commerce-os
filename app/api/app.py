@@ -3,7 +3,7 @@
 from typing import Annotated, Literal
 from uuid import uuid4
 
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from app.api.auth import get_current_owner, require_api_token
@@ -198,7 +198,7 @@ def create_app(
     def list_approval_events(
         owner_id: Annotated[str, Depends(get_current_owner)],
         repository: Annotated[PostgresApprovalRepository, Depends(approvals)],
-        limit: int = 100,
+        limit: int = Query(default=100, ge=1, le=200),
     ) -> dict[str, list[dict]]:
         try:
             return {"events": repository.events_for_owner(owner_id, limit=limit)}
