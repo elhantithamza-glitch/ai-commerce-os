@@ -11,7 +11,7 @@ The adapter uses an injectable transport for deterministic tests and a standard-
 
 `app.integrations.shopify.oauth` provides high-entropy CSRF state generation, callback HMAC validation, strict shop-domain validation, authorization-code exchange, and expiring offline refresh-token exchange. Authorization-code requests set `expiring=1` and the client validates the expiry and refresh fields returned by Shopify.
 
-The hosting application must store the state in a server-side session, compare it on callback, and consume it once. It must persist access and refresh tokens encrypted at rest and atomically replace both after every refresh. This repository does not yet include callback routes or encrypted token storage. Never log token responses.
+The hosting application must store the state in a server-side session, compare it on callback, and consume it once. `EncryptedShopifyTokenStore` now encrypts token bundles using Fernet before writing them to a local SQLite prototype and supports atomic per-shop replacement during token rotation. The encryption key must be held outside the database in a secret manager or protected environment variable. This is not yet a production token service: deployment-grade secret management, multi-instance coordination, automatic refresh scheduling, and callback routes remain outstanding. Never log token responses.
 
 ## Configuration
 
@@ -22,9 +22,10 @@ Set these values in a local `.env` or deployment secret manager (never commit re
 - `SHOPIFY_API_VERSION`: defaults to `2026-10`
 - `SHOPIFY_SCOPES`: space-separated granted scopes; request only `read_products` and/or `read_orders` as needed
 - `SHOPIFY_CLIENT_ID` and `SHOPIFY_CLIENT_SECRET`: OAuth app credentials; secret stays server-side
+- `SHOPIFY_TOKEN_ENCRYPTION_KEY`: Fernet key stored separately from the SQLite token database
 
 Shopify requires the token to be sent in the `X-Shopify-Access-Token` header. The merchant must grant the corresponding scopes. Orders are limited by Shopify to the most recent 60 days unless the app separately receives `read_all_orders` access; this connector does not request that scope.
 
 ## Not yet production-ready
 
-This phase does not implement the Shopify OAuth install/callback flow, encrypted token storage, automatic token refresh, webhooks, bounded rate-limit retry/backoff, or live-account verification. It does not connect to any store by itself. The adapter is read-only and must not be used as evidence of a live store connection until credentials and scopes are configured by the user.
+This phase does not implement the Shopify OAuth install/callback routes, automatic token refresh scheduling, webhooks, bounded rate-limit retry/backoff, or live-account verification. Encrypted token storage is currently a local SQLite prototype, not a distributed production token service. It does not connect to any store by itself. The adapter is read-only and must not be used as evidence of a live store connection until credentials and scopes are configured by the user.
