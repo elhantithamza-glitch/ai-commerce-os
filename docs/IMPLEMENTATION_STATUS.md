@@ -53,6 +53,13 @@
 - Unit tests cover successful sync, idempotent repeat sync, input validation, and sanitized failures.
 - This layer is not yet exposed through an HTTP API or scheduled worker; no database has been provisioned or connected.
 
+## Store account management foundation (prototype)
+- Owner-scoped store account service supports Shopify, Etsy, Gumroad, and eBay account metadata.
+- PostgreSQL repository supports create, list-by-owner, and status update with owner predicate in the SQL update.
+- Access tokens are not stored in the store_accounts table; credential_ref is only a reference to a separate secret vault.
+- Account ownership is enforced in the service/repository layer. A production identity provider and authenticated user-to-owner mapping are still required before exposing account CRUD through HTTP.
+- Tests cover platform validation, owner isolation, and safe pending initial status.
+
 ## Not implemented yet
 - Gumroad OAuth consent/callback orchestration and live-account verification.
 - Production database models and migrations.
