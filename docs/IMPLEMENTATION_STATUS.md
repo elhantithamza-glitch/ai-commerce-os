@@ -40,7 +40,7 @@
 - Renews active leases in a heartbeat thread; refuses stale completion after lease renewal fails.
 - Unknown task types fail safely. Side-effecting handlers are rejected until durable approval integration is connected to the worker.
 - Unit tests cover registered handler execution, unknown task rejection, side-effect handler rejection and empty queues.
-- No worker process factory, CLI, API enqueue/status endpoint, scheduler, metrics, or Railway worker service exists yet.
+- A runnable single-process worker entry point is available as `python -m app.worker.process` or `ai-commerce-worker`; it opens a PostgreSQL connection pool, handles SIGTERM/SIGINT gracefully, and currently allow-lists only `research.prepare` (validation/acknowledgement only, no external research). It processes one job at a time. No API enqueue/status endpoint, scheduled sync, metrics, durable approval execution path, or Railway worker service exists yet.
 
 ## Not implemented / operational limits
 - No production PostgreSQL instance has been provisioned and migrations have not been verified against a live database.
