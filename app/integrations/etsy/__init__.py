@@ -1,5 +1,23 @@
-"""Etsy Open API v3 read-only integration."""
+"""Etsy Open API v3 read-only integration and OAuth support."""
 from app.integrations.etsy.config import EtsyConfig
 from app.integrations.etsy.connector import EtsyAPIError, EtsyConnector
+from app.integrations.etsy.oauth import (
+    EtsyOAuthError,
+    EtsyTokenClient,
+    build_authorization_url,
+    new_oauth_state,
+    new_pkce_pair,
+    verify_callback_state,
+)
 
-__all__ = ["EtsyAPIError", "EtsyConfig", "EtsyConnector"]
+__all__ = [
+    "EtsyAPIError",
+    "EtsyConfig",
+    "EtsyConnector",
+    "EtsyOAuthError",
+    "EtsyTokenClient",
+    "build_authorization_url",
+    "new_oauth_state",
+    "new_pkce_pair",
+    "verify_callback_state",
+]
