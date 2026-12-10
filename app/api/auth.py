@@ -7,12 +7,12 @@ import hmac
 import json
 import os
 import time
-from typing import Any
+from typing import Annotated, Any
 
 from fastapi import Header, HTTPException, status
 
 
-def require_api_token(authorization: str | None = Header(default=None)) -> None:
+def require_api_token(authorization: Annotated[str | None, Header()] = None) -> None:
     expected = os.getenv("AI_COMMERCE_API_TOKEN", "")
     if not expected:
         raise HTTPException(status_code=503, detail="API authentication is not configured")
