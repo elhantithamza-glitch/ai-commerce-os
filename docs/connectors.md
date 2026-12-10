@@ -23,3 +23,8 @@ The platform-neutral adapter contract and explicit registry expose product, orde
 ## Production status
 
 Shopify has read-only product/order/sales reads, OAuth callback verification and scope checks, encrypted local token storage, cursor pagination, and bounded transient retries; production HTTP routes, server-side session storage, scheduled token refresh, distributed secret/token infrastructure, and live-account verification remain outstanding. Etsy has read-only listing/receipt/sales reads, offset pagination, bounded transient retries, PKCE authorization URL and token exchange helpers, and callback state verification; HTTP callback/session routes, encrypted token storage, scheduled refresh, and live-account verification remain outstanding. Neither platform is connected to a live store. No store account has been connected and no store data has been accessed. SQLite remains a local prototype for memory and queue; distributed production infrastructure is separate work.
+
+
+## Gumroad
+
+A read-only API v2 adapter now reads the authenticated seller's products (view_profile) and sales (view_sales). Sales are exposed as both order and sale records through opaque page_key pagination. Requests use an Authorization Bearer header; transient network, HTTP 429 and 5xx failures receive bounded retries. No product edits, publishing, refunds, or other write methods are exposed. This is a prototype and requires a seller-generated API access token; no live Gumroad account is connected.
