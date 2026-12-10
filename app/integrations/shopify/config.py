@@ -24,7 +24,7 @@ class ShopifyConfig:
         return cls(
             shop_domain=domain,
             access_token=token,
-            api_version=os.getenv("SHOPIFY_API_VERSION", "2026-07").strip(),
+            api_version=os.getenv("SHOPIFY_API_VERSION", "2026-10").strip(),
             scopes=scopes,
         )
 
