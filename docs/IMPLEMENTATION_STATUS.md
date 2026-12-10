@@ -27,24 +27,32 @@
 - PostgreSQL account repository and HS256 JWT-protected account endpoints are implemented.
 - Owner identity comes from the verified JWT subject, not request payloads; foreign account status updates return 404.
 - OAuth credentials are not stored in the account table.
-- Production identity-provider integration, database provisioning, rate limiting, audit logging and security review remain outstanding.
+- Production identity-provider integration, database provisioning, rate limiting, database-level audit immutability controls and security review remain outstanding. Approval lifecycle audit events are now recorded transactionally and exposed through an owner-scoped API.
 
 ## PostgreSQL task queue (prototype)
 - `PostgresTaskQueue` uses `FOR UPDATE SKIP LOCKED` for concurrent claims.
 - Includes bounded retries, delayed jobs, expired-lease recovery, lease renewal and lease-token fencing.
 - Migration is `migrations/002_task_queue.sql`.
-- Unit tests cover claim selection and basic lease validation; real PostgreSQL integration tests have not been run.
+- Unit tests and an isolated-schema PostgreSQL integration test cover persistence, claims, lease-expiry recovery, stale-token fencing, completion, and owner-scoped cancellation. CI provisions PostgreSQL 16 for these tests.
 
 ## Worker runtime (library prototype)
 - Added an explicit task-handler allow-list and a polling worker that consumes the queue.
 - Renews active leases in a heartbeat thread; refuses stale completion after lease renewal fails.
-- Unknown task types fail safely. Side-effecting handlers are rejected until durable approval integration is connected to the worker.
+- Unknown task types fail safely. An explicit `register_approved` path requires a durable approval repository, exact handler/action-type match, owner-bound payload digest, and atomic single-use consumption before a side-effect callback. The runnable process still registers only read-only `research.prepare`.
 - Unit tests cover registered handler execution, unknown task rejection, side-effect handler rejection and empty queues.
-- A runnable single-process worker entry point is available as `python -m app.worker.process` or `ai-commerce-worker`; it opens a PostgreSQL connection pool, handles SIGTERM/SIGINT gracefully, and currently allow-lists only `research.prepare` (validation/acknowledgement only, no external research). It processes one job at a time. No API enqueue/status endpoint, scheduled sync, metrics, durable approval execution path, or Railway worker service exists yet.
+- A runnable single-process worker entry point is available as `python -m app.worker.process` or `ai-commerce-worker`; it opens a PostgreSQL connection pool, handles SIGTERM/SIGINT gracefully, and currently allow-lists only `research.prepare` (validation/acknowledgement only, no external research). It processes one job at a time. No API enqueue/status endpoint, scheduled sync, metrics, or Railway worker service exists yet. The approval-gated handler path is a library capability, not an enabled live mutation workflow.
 
 ## Not implemented / operational limits
-- No production PostgreSQL instance has been provisioned and migrations have not been verified against a live database.
+- No production PostgreSQL instance has been provisioned. PostgreSQL 16 integration tests run in ephemeral CI; production migration execution remains outstanding.
 - No production identity provider or live OAuth callback routes.
 - No worker process is deployed; no live store credentials are connected.
 - Supplier, SKU, inventory, listing and order mutation workflows; webhook ingestion; UI; end-to-end sandbox tests remain outstanding.
 - No listing, purchase, order mutation, refund or other live marketplace action has been performed. Spending and sensitive actions remain approval-gated.
+
+
+## Approval engine and audit trail (prototype)
+- Durable PostgreSQL approvals bind owner, action type and canonical JSON payload digest; decisions and consumption are single-use and expiry-checked.
+- Worker library supports approval-gated side-effect handler registration, but no side-effect handler is enabled in the runnable worker.
+- Migration 004 adds transactional audit events for proposal, approval/rejection and executor consumption; `GET /v1/approval-events` is owner-scoped.
+- Audit rows are append-only by application convention only; database permissions and external tamper-evident log shipping are not configured.
+- Approval and task queue lifecycle integration tests run against PostgreSQL 16 in GitHub Actions using isolated temporary schemas.
