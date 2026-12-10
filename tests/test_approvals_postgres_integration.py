@@ -28,9 +28,9 @@ def test_postgres_approval_lifecycle_and_owner_payload_fencing():
         return psycopg.connect(DATABASE_URL, options=f"-c search_path={schema}")
 
     try:
-        migration = Path("migrations/003_action_approvals.sql").read_text()
         with connect() as conn:
-            conn.execute(migration)
+            conn.execute(Path("migrations/003_action_approvals.sql").read_text())
+            conn.execute(Path("migrations/004_approval_events.sql").read_text())
 
         repository = PostgresApprovalRepository(connect)
         proposal = repository.propose(
@@ -61,6 +61,12 @@ def test_postgres_approval_lifecycle_and_owner_payload_fencing():
         assert repository.consume(
             "owner-a", action_id, "store.publish", {"listing_id": "listing-1"}
         ) is None
+
+        events = repository.events_for_owner("owner-a")
+        assert [event["event_type"] for event in reversed(events)] == [
+            "proposed", "approved", "consumed"
+        ]
+        assert repository.events_for_owner("owner-b") == []
     finally:
         with psycopg.connect(DATABASE_URL, autocommit=True) as admin:
             admin.execute(f'DROP SCHEMA IF EXISTS "{schema}" CASCADE')
