@@ -12,7 +12,7 @@ Set these values in a local `.env` or deployment secret manager (never commit re
 
 - `SHOPIFY_SHOP_DOMAIN`: store's `*.myshopify.com` domain
 - `SHOPIFY_ACCESS_TOKEN`: Admin API access token
-- `SHOPIFY_API_VERSION`: defaults to `2026-07`
+- `SHOPIFY_API_VERSION`: defaults to `2026-10`
 - `SHOPIFY_SCOPES`: space-separated granted scopes; request only `read_products` and/or `read_orders` as needed
 
 Shopify requires the token to be sent in the `X-Shopify-Access-Token` header. The merchant must grant the corresponding scopes. Orders are limited by Shopify to the most recent 60 days unless the app separately receives `read_all_orders` access; this connector does not request that scope.
