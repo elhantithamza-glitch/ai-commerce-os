@@ -1,8 +1,10 @@
 import pytest
+from cryptography.fernet import Fernet
 
 from app.connectors.types import ConnectorStatus, ReadScope
 from app.integrations.gumroad import GumroadConfig, GumroadConnector
 from app.integrations.gumroad.connector import GumroadAPIError
+from app.integrations.gumroad.token_store import EncryptedGumroadTokenStore
 
 
 def config(scopes=frozenset({"view_profile", "view_sales"})):
@@ -107,9 +109,6 @@ def test_gumroad_sales_filters_are_forwarded_to_every_page():
 
 
 def test_gumroad_connector_can_load_token_from_encrypted_vault(tmp_path):
-    from cryptography.fernet import Fernet
-    from app.integrations.gumroad.token_store import EncryptedGumroadTokenStore
-
     store = EncryptedGumroadTokenStore(
         tmp_path / "tokens.sqlite3", Fernet.generate_key().decode()
     )
