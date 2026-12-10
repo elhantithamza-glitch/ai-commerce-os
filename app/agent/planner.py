@@ -1,6 +1,7 @@
 """Conservative starter planner; it proposes work but never executes it."""
-from app.core.approval import SENSITIVE_ACTIONS
 from app.agent.models import AgentTask, TaskStatus, TaskStep
+
+from app.core.approval import SENSITIVE_ACTIONS
 
 
 READ_ONLY_PREFIXES = ("research ", "search ", "analyze ", "summarize ", "find ")
