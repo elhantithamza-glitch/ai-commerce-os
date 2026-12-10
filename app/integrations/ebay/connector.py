@@ -32,10 +32,13 @@ class EbayConnector:
         self, config: EbayConfig, access_token: str | None, *,
         marketplace_id: str = "EBAY_US",
         transport: Callable[[str, dict[str, str], float], dict[str, Any]] | None = None,
-        timeout: float = 15.0, max_retries: int = 2, retry_base_delay: float = 0.25,
+        timeout: float = 15.0, page_size: int = 50, max_retries: int = 2,
+        retry_base_delay: float = 0.25,
     ) -> None:
         if timeout <= 0:
             raise ValueError("timeout must be positive")
+        if isinstance(page_size, bool) or not isinstance(page_size, int) or not 1 <= page_size <= 100:
+            raise ValueError("page_size must be an integer between 1 and 100")
         if isinstance(max_retries, bool) or not isinstance(max_retries, int) or not 0 <= max_retries <= 5:
             raise ValueError("max_retries must be an integer between 0 and 5")
         if not isinstance(marketplace_id, str) or not marketplace_id.startswith("EBAY_"):
@@ -47,6 +50,7 @@ class EbayConnector:
         self.marketplace_id = marketplace_id
         self._transport = transport or self._http_transport
         self.timeout = timeout
+        self.page_size = page_size
         self.max_retries = max_retries
         self.retry_base_delay = retry_base_delay
         self.scopes = frozenset(
@@ -136,7 +140,7 @@ class EbayConnector:
         items: list[dict[str, Any]] = []
         offset = 0
         while len(items) < limit:
-            page_limit = min(100, limit - len(items))
+            page_limit = min(self.page_size, limit - len(items))
             body = self._get(
                 "/sell/fulfillment/v1/order",
                 {"limit": str(page_limit), "offset": str(offset)},
