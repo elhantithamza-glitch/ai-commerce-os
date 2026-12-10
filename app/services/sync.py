@@ -49,10 +49,11 @@ class SyncService:
             reader = getattr(connector, method_name)
             try:
                 records = reader(limit=limit)
+                expected_type = {"products": "product", "orders": "order", "sales": "sale"}[
+                    record_type
+                ]
                 if any(
-                    record.platform != connector.platform
-                    or record.record_type != record_type[:-1] if record_type != "sales"
-                    else record.platform != connector.platform or record.record_type != "sale"
+                    record.platform != connector.platform or record.record_type != expected_type
                     for record in records
                 ):
                     raise ValueError("connector returned records outside the requested scope")
