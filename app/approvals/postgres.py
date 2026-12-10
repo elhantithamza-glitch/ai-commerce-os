@@ -38,6 +38,19 @@ class PostgresApprovalRepository:
         if not isinstance(action_type, str) or not action_type.strip():
             raise ValueError("action_type must be non-empty")
 
+    @staticmethod
+    def _record_event(
+        cur: Any, *, action_id: str, owner_id: str, event_type: str,
+        actor_id: str, action_type: str, payload_sha256: str,
+    ) -> None:
+        """Write an audit event in the same transaction as its state change."""
+        cur.execute(
+            """INSERT INTO approval_events
+               (action_id, owner_id, event_type, actor_id, action_type, payload_sha256)
+               VALUES (%s, %s, %s, %s, %s, %s)""",
+            (action_id, owner_id, event_type, actor_id, action_type, payload_sha256),
+        )
+
     def propose(
         self, owner_id: str, action_type: str, payload: dict[str, Any],
         *, ttl: timedelta = timedelta(hours=1),
@@ -57,7 +70,13 @@ class PostgresApprovalRepository:
                 (action_id, owner_id, action_type, encoded, digest,
                  datetime.now(UTC) + ttl),
             )
-            return dict(cur.fetchone())
+            record = dict(cur.fetchone())
+            self._record_event(
+                cur, action_id=action_id, owner_id=owner_id,
+                event_type="proposed", actor_id=owner_id,
+                action_type=action_type, payload_sha256=digest,
+            )
+            return record
 
     def get(self, owner_id: str, action_id: str) -> dict[str, Any] | None:
         with self._connection_factory() as conn, conn.cursor(row_factory=dict_row) as cur:
@@ -66,7 +85,15 @@ class PostgresApprovalRepository:
                 (owner_id, action_id),
             )
             row = cur.fetchone()
-            return dict(row) if row else None
+            if row is None:
+                return None
+            record = dict(row)
+            self._record_event(
+                cur, action_id=action_id, owner_id=owner_id,
+                event_type="consumed", actor_id=owner_id,
+                action_type=action_type, payload_sha256=digest,
+            )
+            return record
 
     def list_for_owner(
         self, owner_id: str, *, limit: int = 50,
@@ -92,10 +119,19 @@ class PostgresApprovalRepository:
                    SET status = %s, decided_at = NOW(), decided_by = %s
                    WHERE action_id = %s AND owner_id = %s
                      AND status = 'proposed' AND expires_at > NOW()
-                   RETURNING action_id""",
+                   RETURNING action_id, action_type, payload_sha256""",
                 (status, owner_id, action_id, owner_id),
             )
-            return cur.fetchone() is not None
+            row = cur.fetchone()
+            if row is None:
+                return False
+            self._record_event(
+                cur, action_id=action_id, owner_id=owner_id,
+                event_type=status, actor_id=owner_id,
+                action_type=row["action_type"],
+                payload_sha256=row["payload_sha256"],
+            )
+            return True
 
     def consume(
         self, owner_id: str, action_id: str, action_type: str,
