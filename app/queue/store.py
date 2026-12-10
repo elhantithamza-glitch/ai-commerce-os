@@ -72,7 +72,7 @@ class SQLiteTaskQueue:
         if not user_id.strip() or not task_type.strip():
             raise ValueError("user_id and task_type must be non-empty")
         if not isinstance(payload, dict):
-            raise ValueError("payload must be a dictionary")
+            raise TypeError("payload must be a dictionary")
         if not 1 <= max_attempts <= 20:
             raise ValueError("max_attempts must be between 1 and 20")
         if delay.total_seconds() < 0:
@@ -141,7 +141,7 @@ class SQLiteTaskQueue:
 
     def complete(self, job_id: str, lease_token: str, result: dict[str, Any]) -> JobRecord:
         if not isinstance(result, dict):
-            raise ValueError("result must be a dictionary")
+            raise TypeError("result must be a dictionary")
         try:
             encoded = json.dumps(result, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
         except (TypeError, ValueError) as exc:
