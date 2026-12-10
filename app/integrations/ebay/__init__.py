@@ -1,5 +1,6 @@
 """eBay read-only integration and OAuth lifecycle."""
 from app.integrations.ebay.config import EBAY_READ_SCOPES, EbayConfig
+from app.integrations.ebay.connector import EbayAPIError, EbayConnector
 from app.integrations.ebay.lifecycle import EbayTokenLifecycle
 from app.integrations.ebay.oauth import (
     EbayOAuthError,
@@ -13,7 +14,9 @@ from app.integrations.ebay.token_store import EncryptedEbayTokenStore, EbayToken
 
 __all__ = [
     "EBAY_READ_SCOPES",
+    "EbayAPIError",
     "EbayConfig",
+    "EbayConnector",
     "EbayOAuthError",
     "EbayTokenClient",
     "EbayTokenLifecycle",
