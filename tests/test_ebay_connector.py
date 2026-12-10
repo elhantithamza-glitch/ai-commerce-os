@@ -4,7 +4,6 @@ from app.connectors.types import ConnectorStatus
 from app.integrations.ebay.config import EbayConfig
 from app.integrations.ebay.connector import EbayAPIError, EbayConnector
 
-
 INV = "https://api.ebay.com/oauth/api_scope/sell.inventory.readonly"
 ORD = "https://api.ebay.com/oauth/api_scope/sell.fulfillment.readonly"
 
