@@ -23,7 +23,7 @@ class ShopifyTokenLifecycle:
 
     @staticmethod
     def _validate_granted_scopes(token_bundle: dict[str, Any]) -> None:
-        granted = set(token_bundle["scope"].split())
+        granted = set(token_bundle["scope"].replace(",", " ").split())
         if not _REQUIRED_SCOPES.issubset(granted) or not granted.issubset(_ALLOWED_SCOPES):
             raise ShopifyOAuthError("Shopify granted scopes do not match approved read-only permissions")
 
