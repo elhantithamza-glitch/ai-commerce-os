@@ -146,3 +146,80 @@ def test_user_auth_rejects_expired_or_tampered_jwt(monkeypatch):
     valid = make_jwt(secret, "user-a")
     tampered = valid[:-1] + ("a" if valid[-1] != "a" else "b")
     assert client.get("/v1/accounts", headers={"Authorization": f"Bearer {tampered}"}).status_code == 401
+
+
+class MemoryApprovalRepository:
+    def __init__(self):
+        self.items = {}
+
+    def propose(self, owner_id, action_type, payload):
+        item = {
+            "action_id": "approval-1", "owner_id": owner_id,
+            "action_type": action_type, "payload": payload, "status": "proposed",
+        }
+        self.items[item["action_id"]] = item
+        return item
+
+    def list_for_owner(self, owner_id, limit=50):
+        return [item for item in self.items.values() if item["owner_id"] == owner_id][:limit]
+
+    def get(self, owner_id, action_id):
+        item = self.items.get(action_id)
+        return item if item and item["owner_id"] == owner_id else None
+
+    def decide(self, owner_id, action_id, *, approve):
+        item = self.get(owner_id, action_id)
+        if not item or item["status"] != "proposed":
+            return False
+        item["status"] = "approved" if approve else "rejected"
+        return True
+
+
+def test_approval_api_is_owner_scoped_and_requires_verified_jwt(monkeypatch):
+    secret = "test-signing-secret-at-least-32-bytes"
+    monkeypatch.setenv("AI_COMMERCE_JWT_SECRET", secret)
+    repository = MemoryApprovalRepository()
+    client = TestClient(create_app(ConnectorRegistry(), approval_repository=repository))
+    owner_token = make_jwt(secret, "owner-a")
+    other_token = make_jwt(secret, "owner-b")
+
+    created = client.post(
+        "/v1/approvals",
+        headers={"Authorization": f"Bearer {owner_token}"},
+        json={"action_type": "store.publish", "payload": {"listing_id": "L-1"}},
+    )
+    assert created.status_code == 201
+    assert created.json()["owner_id"] == "owner-a"
+
+    assert client.get(
+        "/v1/approvals/approval-1",
+        headers={"Authorization": f"Bearer {other_token}"},
+    ).status_code == 404
+    assert client.post(
+        "/v1/approvals/approval-1/decision",
+        headers={"Authorization": f"Bearer {other_token}"},
+        json={"approve": True},
+    ).status_code == 404
+
+    decided = client.post(
+        "/v1/approvals/approval-1/decision",
+        headers={"Authorization": f"Bearer {owner_token}"},
+        json={"approve": True},
+    )
+    assert decided.status_code == 200
+    assert decided.json() == {"status": "approved"}
+    assert client.get(
+        "/v1/approvals",
+        headers={"Authorization": f"Bearer {owner_token}"},
+    ).json()["approvals"][0]["status"] == "approved"
+
+
+def test_approval_api_fails_closed_without_storage(monkeypatch):
+    secret = "test-signing-secret-at-least-32-bytes"
+    monkeypatch.setenv("AI_COMMERCE_JWT_SECRET", secret)
+    client = TestClient(create_app(ConnectorRegistry()))
+    token = make_jwt(secret, "owner-a")
+    response = client.get(
+        "/v1/approvals", headers={"Authorization": f"Bearer {token}"}
+    )
+    assert response.status_code == 503
