@@ -171,6 +171,20 @@ def create_app(
             job_view(item) for item in queue.list_failed_for_owner(owner_id, limit=limit)
         ]}
 
+    @api.post("/v1/jobs/{job_id}/retry", status_code=202, tags=["jobs"])
+    def retry_failed_job(
+        job_id: str,
+        owner_id: Annotated[str, Depends(get_current_owner)],
+        queue: Annotated[PostgresTaskQueue, Depends(jobs)],
+    ) -> dict:
+        item = queue.retry_failed(job_id, owner_id)
+        if item is None:
+            raise HTTPException(
+                status_code=404,
+                detail="Retryable failed job not found",
+            )
+        return job_view(item)
+
     @api.get("/v1/jobs/{job_id}", tags=["jobs"])
     def get_job(
         job_id: str,
