@@ -31,6 +31,34 @@ def validate_shop_domain(shop: str) -> bool:
     )
 
 
+_ALLOWED_READ_SCOPES = frozenset({"read_products", "read_orders"})
+
+
+def build_authorization_url(
+    shop: str, client_id: str, redirect_uri: str, state: str,
+    scopes: tuple[str, ...] = ("read_products", "read_orders"),
+) -> str:
+    """Build a least-privilege offline OAuth authorization URL."""
+    parsed_redirect = urlparse(redirect_uri)
+    if not validate_shop_domain(shop):
+        raise ShopifyOAuthError("Shopify shop domain is invalid")
+    if not client_id or not state:
+        raise ShopifyOAuthError("OAuth client ID and state are required")
+    if parsed_redirect.scheme != "https" or not parsed_redirect.netloc or parsed_redirect.username or parsed_redirect.password:
+        raise ShopifyOAuthError("OAuth redirect URI must be an absolute HTTPS URL")
+    if not scopes or any(scope not in _ALLOWED_READ_SCOPES for scope in scopes):
+        raise ShopifyOAuthError("Only approved read-only Shopify scopes are allowed")
+    if len(set(scopes)) != len(scopes):
+        raise ShopifyOAuthError("Duplicate Shopify scopes are not allowed")
+    params = {
+        "client_id": client_id,
+        "scope": ",".join(scopes),
+        "redirect_uri": redirect_uri,
+        "state": state,
+    }
+    return f"https://{shop}/admin/oauth/authorize?{urlencode(params)}"
+
+
 def verify_oauth_callback(query: dict[str, str], client_secret: str, expected_state: str) -> str:
     """Validate Shopify callback HMAC and session state; return validated shop domain."""
     if not client_secret or not expected_state:
