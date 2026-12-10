@@ -291,6 +291,21 @@ class MemoryTaskQueue:
             if item.user_id == user_id and item.status == self._status.FAILED
         ][:limit]
 
+    def retry_failed(self, job_id, user_id):
+        item = self.items.get(job_id)
+        if (
+            item is None
+            or item.user_id != user_id
+            or item.status != self._status.FAILED
+            or item.task_type != "research.prepare"
+        ):
+            return None
+        item.status = self._status.QUEUED
+        item.attempts = 0
+        item.last_error = None
+        item.result = None
+        return item
+
     def cancel(self, job_id, user_id):
         item = self.items.get(job_id)
         if item is None or item.user_id != user_id or item.status != self._status.QUEUED:
@@ -371,3 +386,36 @@ def test_failed_jobs_api_is_owner_scoped(monkeypatch):
     assert own.status_code == 200
     assert own.json()["jobs"][0]["job_id"] == "job-1"
     assert foreign.json() == {"jobs": []}
+
+
+
+def test_failed_job_retry_is_owner_scoped_and_only_requeues_research(monkeypatch):
+    secret = "test-signing-secret-at-least-32-bytes"
+    monkeypatch.setenv("AI_COMMERCE_JWT_SECRET", secret)
+    queue = MemoryTaskQueue()
+    client = TestClient(create_app(ConnectorRegistry(), task_queue=queue))
+    owner = make_jwt(secret, "owner-a")
+    other = make_jwt(secret, "owner-b")
+    client.post(
+        "/v1/jobs",
+        headers={"Authorization": f"Bearer {owner}"},
+        json={"task_type": "research.prepare", "payload": {"query": "retry"}},
+    )
+    queue.items["job-1"].status = queue._status.FAILED
+    queue.items["job-1"].attempts = 3
+    queue.items["job-1"].last_error = "temporary error"
+
+    denied = client.post(
+        "/v1/jobs/job-1/retry", headers={"Authorization": f"Bearer {other}"}
+    )
+    assert denied.status_code == 404
+    retried = client.post(
+        "/v1/jobs/job-1/retry", headers={"Authorization": f"Bearer {owner}"}
+    )
+    assert retried.status_code == 202
+    assert retried.json()["status"] == "queued"
+    assert retried.json()["attempts"] == 0
+    assert retried.json()["last_error"] is None
+    assert client.post(
+        "/v1/jobs/job-1/retry", headers={"Authorization": f"Bearer {owner}"}
+    ).status_code == 404
