@@ -10,6 +10,7 @@ from psycopg_pool import ConnectionPool
 from app.api.app import create_app
 from app.approvals.postgres import PostgresApprovalRepository
 from app.connectors.registry import ConnectorRegistry
+from app.queue.postgres import PostgresTaskQueue
 from app.services.accounts import StoreAccountService
 from app.services.postgres_accounts import PostgresStoreAccountRepository
 
@@ -21,7 +22,8 @@ def create_runtime_app() -> FastAPI:
     pool = ConnectionPool(conninfo=database_url, min_size=1, max_size=5, open=False)
     service = StoreAccountService(PostgresStoreAccountRepository(pool.connection))
     approvals = PostgresApprovalRepository(pool.connection)
-    api = create_app(ConnectorRegistry(), service, approvals)
+    task_queue = PostgresTaskQueue(pool.connection)
+    api = create_app(ConnectorRegistry(), service, approvals, task_queue)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
