@@ -27,4 +27,4 @@ Shopify has read-only product/order/sales reads, OAuth callback verification and
 
 ## Gumroad
 
-A read-only API v2 adapter now reads the authenticated seller's products (view_profile) and sales (view_sales). Sales are exposed as both order and sale records through opaque page_key pagination. Requests use an Authorization Bearer header; transient network, HTTP 429 and 5xx failures receive bounded retries. No product edits, publishing, refunds, or other write methods are exposed. This is a prototype and requires a seller-generated API access token; no live Gumroad account is connected.
+A read-only API v2 adapter now reads the authenticated seller's products (view_profile) and sales (view_sales). Sales are exposed as both order and sale records through opaque page_key pagination. Requests use an Authorization Bearer header; transient network, HTTP 429 and 5xx failures receive bounded retries. No product edits, publishing, refunds, or other write methods are exposed. An encrypted local SQLite vault stores the seller-generated long-lived token; the encryption key must remain outside the database. This is a prototype and no live Gumroad account is connected.
