@@ -4,7 +4,7 @@
 
 The first Shopify adapter uses the Admin GraphQL API and exposes read-only product, order, and sales-summary reads. The sales summary is derived from order financial totals; it is not a separate Shopify sales-reporting API. Results are normalized into the shared `StoreRecord` envelope.
 
-The adapter uses an injectable transport for deterministic tests and a standard-library HTTPS transport by default. Requests are bounded to 1–100 records and follow GraphQL `pageInfo` cursors until the requested limit is reached. A missing or repeated cursor fails closed. GraphQL errors are sanitized; access tokens and response headers are never included in raised errors. No mutation operations exist in this adapter.
+The adapter uses an injectable transport for deterministic tests and a standard-library HTTPS transport by default. Requests are bounded to 1–100 records and follow GraphQL `pageInfo` cursors until the requested limit is reached. A missing or repeated cursor fails closed. Transient network failures and HTTP 429/5xx responses receive at most two bounded retries with exponential backoff (or a capped numeric `Retry-After` delay); permanent errors are not retried. GraphQL errors are sanitized; access tokens and response headers are never included in raised errors. No mutation operations exist in this adapter.
 
 
 ## OAuth and token lifecycle
@@ -28,4 +28,4 @@ Shopify requires the token to be sent in the `X-Shopify-Access-Token` header. Th
 
 ## Not yet production-ready
 
-This phase does not implement the Shopify OAuth install/callback routes, automatic token refresh scheduling, webhooks, bounded rate-limit retry/backoff, or live-account verification. Encrypted token storage is currently a local SQLite prototype, not a distributed production token service. It does not connect to any store by itself. The adapter is read-only and must not be used as evidence of a live store connection until credentials and scopes are configured by the user.
+This phase does not implement the Shopify OAuth install/callback routes, automatic token refresh scheduling, webhooks, adaptive GraphQL throttle-cost scheduling, or live-account verification. Encrypted token storage is currently a local SQLite prototype, not a distributed production token service. It does not connect to any store by itself. The adapter is read-only and must not be used as evidence of a live store connection until credentials and scopes are configured by the user.
