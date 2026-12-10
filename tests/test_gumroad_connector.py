@@ -35,7 +35,7 @@ def test_sales_cursor_pagination_maps_orders_and_sales():
         if len(calls) == 1:
             return {"success": True, "sales": [{"id": "s1"}], "next_page_key": "opaque key"}
         return {"success": True, "sales": [{"id": "s2"}]}
-    connector = GumroadConnector(config(), transport=transport, page_size=1)
+    connector = GumroadConnector(config(), transport=transport)
     sales = connector.list_sales(limit=2)
     assert [item.external_id for item in sales] == ["s1", "s2"]
     assert "page_key=opaque+key" in calls[1]
@@ -82,9 +82,51 @@ def test_repeated_page_key_fails_closed_and_no_write_methods():
         transport=lambda url, *args: {
             "success": True, "sales": [{"id": "s1"}], "next_page_key": "same"
         },
-        page_size=1,
     )
     with pytest.raises(GumroadAPIError, match="repeated"):
         connector.list_sales(limit=3)
     assert not hasattr(connector, "create_product")
     assert not hasattr(connector, "refund_sale")
+
+def test_gumroad_sales_filters_are_forwarded_to_every_page():
+    calls = []
+    def transport(url, headers, timeout):
+        calls.append(url)
+        if len(calls) == 1:
+            return {"success": True, "sales": [{"id": "s1"}], "next_page_key": "cursor"}
+        return {"success": True, "sales": [{"id": "s2"}]}
+    records = GumroadConnector(config(), transport=transport).list_sales(
+        limit=2, after="2026-01-01", before="2026-12-31", product_id="prod-1"
+    )
+    assert len(records) == 2
+    assert "after=2026-01-01" in calls[0]
+    assert "before=2026-12-31" in calls[0]
+    assert "product_id=prod-1" in calls[0]
+    assert "page_key=cursor" in calls[1]
+    assert "after=2026-01-01" in calls[1]
+
+
+def test_gumroad_connector_can_load_token_from_encrypted_vault(tmp_path):
+    from cryptography.fernet import Fernet
+    from app.integrations.gumroad.token_store import EncryptedGumroadTokenStore
+
+    store = EncryptedGumroadTokenStore(
+        tmp_path / "tokens.sqlite3", Fernet.generate_key().decode()
+    )
+    store.save("seller-1", "vault-token")
+    vault_config = GumroadConfig.from_encrypted_store(
+        store, "seller-1", frozenset({"view_profile", "view_sales"})
+    )
+    connector = GumroadConnector(vault_config, transport=lambda *args: {
+        "success": True, "products": [{"id": "p1"}]
+    })
+    assert connector.status is ConnectorStatus.READY
+    assert connector.config.access_token == "vault-token"
+
+
+def test_gumroad_rejects_unsuccessful_http_200_payload():
+    connector = GumroadConnector(
+        config(), transport=lambda *args: {"success": False, "products": []}
+    )
+    with pytest.raises(GumroadAPIError, match="rejected"):
+        connector.list_products()
