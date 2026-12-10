@@ -1,4 +1,4 @@
-"""Read-only Shopify Admin GraphQL adapter with injectable transport."""
+"""Read-only Shopify Admin GraphQL adapter with bounded cursor pagination."""
 # ruff: noqa: I001
 from __future__ import annotations
 
@@ -12,16 +12,18 @@ from app.connectors.types import ConnectorStatus, ReadScope, StoreRecord, valida
 from app.integrations.shopify.config import ShopifyConfig
 
 
-PRODUCTS_QUERY = """query Products($first: Int!) {
-  products(first: $first, sortKey: TITLE) {
+PRODUCTS_QUERY = """query Products($first: Int!, $after: String) {
+  products(first: $first, after: $after, sortKey: TITLE) {
     edges { node { id title handle status vendor productType createdAt updatedAt } }
+    pageInfo { hasNextPage endCursor }
   }
 }"""
 
-ORDERS_QUERY = """query Orders($first: Int!) {
-  orders(first: $first, sortKey: CREATED_AT, reverse: true) {
+ORDERS_QUERY = """query Orders($first: Int!, $after: String) {
+  orders(first: $first, after: $after, sortKey: CREATED_AT, reverse: true) {
     edges { node { id name createdAt displayFinancialStatus displayFulfillmentStatus
       totalPriceSet { shopMoney { amount currencyCode } } } }
+    pageInfo { hasNextPage endCursor }
   }
 }"""
 
@@ -39,12 +41,16 @@ class ShopifyConnector:
         *,
         transport: Callable[[str, str, dict[str, Any], float], dict[str, Any]] | None = None,
         timeout: float = 15.0,
+        page_size: int = 100,
     ) -> None:
         if timeout <= 0:
             raise ValueError("timeout must be positive")
+        if isinstance(page_size, bool) or not isinstance(page_size, int) or not 1 <= page_size <= 100:
+            raise ValueError("page_size must be an integer between 1 and 100")
         self.config = config
         self._transport = transport or self._http_transport
         self.timeout = timeout
+        self.page_size = page_size
         self.scopes = frozenset(
             scope for scope, granted in (
                 (ReadScope.PRODUCTS, "read_products" in config.scopes),
@@ -55,9 +61,7 @@ class ShopifyConnector:
 
     @property
     def status(self) -> ConnectorStatus:
-        if not self.config.is_configured:
-            return ConnectorStatus.NOT_CONFIGURED
-        if not self.scopes:
+        if not self.config.is_configured or not self.scopes:
             return ConnectorStatus.NOT_CONFIGURED
         return ConnectorStatus.READY
 
@@ -97,24 +101,40 @@ class ShopifyConnector:
             f"https://{self.config.shop_domain}/admin/api/"
             f"{self.config.api_version}/graphql.json"
         )
-        body = self._transport(
-            url, self.config.access_token or "", {"query": query, "variables": {"first": limit}},
-            self.timeout,
-        )
-        errors = body.get("errors")
-        if errors:
-            raise ShopifyAPIError("Shopify GraphQL query returned errors")
-        data = body.get("data")
-        if not isinstance(data, dict):
-            raise ShopifyAPIError("Shopify GraphQL response is missing data")
-        collection = data.get("products") or data.get("orders")
-        if not isinstance(collection, dict) or not isinstance(collection.get("edges"), list):
-            raise ShopifyAPIError("Shopify GraphQL response has an unexpected collection shape")
         records: list[dict[str, Any]] = []
-        for edge in collection["edges"]:
-            node = edge.get("node") if isinstance(edge, dict) else None
-            if isinstance(node, dict) and isinstance(node.get("id"), str):
-                records.append(node)
+        cursor: str | None = None
+        seen_cursors: set[str] = set()
+        while len(records) < limit:
+            first = min(self.page_size, limit - len(records))
+            body = self._transport(
+                url, self.config.access_token or "",
+                {"query": query, "variables": {"first": first, "after": cursor}},
+                self.timeout,
+            )
+            if body.get("errors"):
+                raise ShopifyAPIError("Shopify GraphQL query returned errors")
+            data = body.get("data")
+            if not isinstance(data, dict):
+                raise ShopifyAPIError("Shopify GraphQL response is missing data")
+            collection = data.get("products") or data.get("orders")
+            if not isinstance(collection, dict) or not isinstance(collection.get("edges"), list):
+                raise ShopifyAPIError("Shopify GraphQL response has an unexpected collection shape")
+            for edge in collection["edges"]:
+                node = edge.get("node") if isinstance(edge, dict) else None
+                if isinstance(node, dict) and isinstance(node.get("id"), str):
+                    records.append(node)
+                    if len(records) == limit:
+                        break
+            if len(records) >= limit:
+                break
+            page_info = collection.get("pageInfo")
+            if not isinstance(page_info, dict) or page_info.get("hasNextPage") is not True:
+                break
+            next_cursor = page_info.get("endCursor")
+            if not isinstance(next_cursor, str) or not next_cursor or next_cursor in seen_cursors:
+                raise ShopifyAPIError("Shopify pagination cursor is missing or repeated")
+            seen_cursors.add(next_cursor)
+            cursor = next_cursor
         return records
 
     def list_products(self, *, limit: int = 50) -> list[StoreRecord]:
