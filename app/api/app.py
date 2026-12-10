@@ -76,7 +76,7 @@ def create_app(
     @api.post("/v1/accounts", status_code=201, tags=["accounts"])
     def create_account(
         payload: CreateAccountRequest,
-        owner_id: str = Depends(get_current_owner),
+        owner_id: Annotated[str, Depends(get_current_owner)],
         service: StoreAccountService = Depends(accounts),
     ) -> dict[str, str | None]:
         try:
