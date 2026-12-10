@@ -13,7 +13,7 @@ _SHOP_DOMAIN = re.compile(r"^[a-z0-9][a-z0-9-]*\.myshopify\.com$")
 class ShopifyConfig:
     shop_domain: str | None
     access_token: str | None
-    api_version: str = "2026-07"
+    api_version: str = "2026-10"
     scopes: frozenset[str] = frozenset()
 
     @classmethod
