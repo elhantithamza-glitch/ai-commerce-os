@@ -48,7 +48,6 @@ class SyncService:
         results: list[SyncResult] = []
         for record_type, method_name in self._READERS.items():
             reader = getattr(connector, method_name)
-            started = datetime.now(UTC)
             try:
                 records = reader(limit=limit)
                 if any(
