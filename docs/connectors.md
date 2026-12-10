@@ -3,13 +3,13 @@
 ## Implementation order
 
 1. Shopify (first adapter implemented; read-only prototype).
-2. Etsy (read-only adapter and OAuth PKCE/token exchange helpers implemented; encrypted token lifecycle pending).
-3. Gumroad (planned).
-4. eBay (intentionally last, per project decision).
+2. Etsy (read-only adapter and encrypted OAuth token lifecycle prototype implemented).
+3. Gumroad (read-only adapter and encrypted token vault prototype implemented).
+4. eBay (read-only OAuth token lifecycle prototype now implemented; intentionally last, per project decision).
 
 ## Current scope
 
-The platform-neutral adapter contract and explicit registry expose product, order, and sales reads only. There are deliberately no publish, edit, purchase, refund, payout, or delete methods. Shopify and Etsy now have first read-only provider adapters; see [Shopify connector](shopify-connector.md) and [Etsy connector](etsy-connector.md). Gumroad and eBay remain planned adapters.
+The platform-neutral adapter contract and explicit registry expose product, order, and sales reads only. There are deliberately no publish, edit, purchase, refund, payout, or delete methods. Shopify, Etsy, and Gumroad have read-only provider adapters. eBay's OAuth lifecycle is now prototyped; marketplace data adapter remains the next eBay task.
 
 ## Safety rules
 
@@ -28,3 +28,8 @@ Shopify has read-only product/order/sales reads, OAuth callback verification and
 ## Gumroad
 
 A read-only API v2 adapter now reads the authenticated seller's products (view_profile) and sales (view_sales). Sales are exposed as both order and sale records through opaque page_key pagination. Requests use an Authorization Bearer header; transient network, HTTP 429 and 5xx failures receive bounded retries. No product edits, publishing, refunds, or other write methods are exposed. An encrypted local SQLite vault stores the seller-generated long-lived token; the encryption key must remain outside the database. This is a prototype and no live Gumroad account is connected.
+
+
+## eBay (OAuth foundation)
+
+The eBay adapter foundation now validates only the approved read-only Inventory and Fulfillment scopes, creates environment-specific authorization URLs, verifies signed/expiring state and callback state, exchanges authorization codes, refreshes user tokens, and stores token bundles in an encrypted local SQLite vault. No inventory or order endpoints are wired yet, no live eBay account is connected, and production callback/session routes and refresh scheduling remain outstanding. See the official [eBay OAuth authorization guidance](https://developer.ebay.com/develop/guides/sell/authorization) and [OAuth credentials guide](https://developer.ebay.com/api-docs/static/oauth-credentials.html).
