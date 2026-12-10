@@ -101,3 +101,82 @@ def test_create_worker_requires_database_url(monkeypatch):
 def test_create_worker_rejects_invalid_lease_before_pool_creation():
     with pytest.raises(ValueError, match="at least 3"):
         create_worker("postgresql://unused", lease_seconds=2)
+
+
+class FakeApprovalRepository:
+    def __init__(self, allowed=True):
+        self.allowed = allowed
+        self.calls = []
+
+    def consume(self, owner_id, action_id, action_type, payload):
+        self.calls.append((owner_id, action_id, action_type, payload))
+        if not self.allowed:
+            return None
+        return {"status": "consumed", "owner_id": owner_id}
+
+
+def test_approved_handler_consumes_exact_owner_action_before_side_effect():
+    approvals = FakeApprovalRepository()
+    registry = HandlerRegistry(approvals)
+    effects = []
+    registry.register_approved(
+        TaskHandler("store.publish", lambda job: effects.append(job.job_id) or {"ok": True},
+                    side_effecting=True)
+    )
+    job = make_job(
+        task_type="store.publish",
+        payload={
+            "approval_id": "approval-123",
+            "action_type": "store.publish",
+            "action_payload": {"listing_id": "listing-1"},
+        },
+    )
+    queue = FakeQueue(job)
+
+    assert Worker(queue, registry).run_once() is True
+    assert approvals.calls == [
+        ("owner-1", "approval-123", "store.publish", {"listing_id": "listing-1"})
+    ]
+    assert effects == ["job-1"]
+    assert queue.completed[0][2] == {"ok": True}
+
+
+def test_approved_handler_never_runs_effect_without_matching_approval():
+    approvals = FakeApprovalRepository(allowed=False)
+    registry = HandlerRegistry(approvals)
+    effects = []
+    registry.register_approved(
+        TaskHandler("store.publish", lambda job: effects.append("ran") or {}, side_effecting=True)
+    )
+    job = make_job(
+        task_type="store.publish",
+        payload={
+            "approval_id": "approval-123",
+            "action_type": "store.publish",
+            "action_payload": {"listing_id": "listing-1"},
+        },
+    )
+    queue = FakeQueue(job)
+
+    Worker(queue, registry).run_once()
+    assert effects == []
+    assert queue.completed == []
+    assert queue.failed == [("job-1", "lease-1", "PermissionError")]
+
+
+def test_approved_handler_requires_repository_and_complete_payload():
+    registry = HandlerRegistry()
+    with pytest.raises(PermissionError, match="repository is required"):
+        registry.register_approved(
+            TaskHandler("store.publish", lambda job: {}, side_effecting=True)
+        )
+
+    approvals = FakeApprovalRepository()
+    registry = HandlerRegistry(approvals)
+    registry.register_approved(
+        TaskHandler("store.publish", lambda job: {}, side_effecting=True)
+    )
+    queue = FakeQueue(make_job(task_type="store.publish", payload={}))
+    Worker(queue, registry).run_once()
+    assert approvals.calls == []
+    assert queue.failed == [("job-1", "lease-1", "PermissionError")]
