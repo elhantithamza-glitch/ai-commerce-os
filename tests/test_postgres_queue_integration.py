@@ -90,6 +90,7 @@ def test_postgres_queue_persistence_retry_lease_fencing_and_owner_cancel():
         assert retried.attempts == 0
         assert retried.last_error is None
         assert queue.retry_failed(terminal.job_id, "owner-a") is None
+        assert queue.cancel(terminal.job_id, "owner-a") is True
 
         unsupported = queue.enqueue("owner-a", "other.task", {"safe": True}, max_attempts=1)
         unsupported_claim = queue.claim_next()
