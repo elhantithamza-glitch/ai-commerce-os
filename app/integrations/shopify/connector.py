@@ -1,8 +1,8 @@
 """Read-only Shopify Admin GraphQL adapter with injectable transport."""
 from __future__ import annotations
 
-import json
 from collections.abc import Callable
+import json
 from typing import Any
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
@@ -102,7 +102,6 @@ class ShopifyConnector:
         )
         errors = body.get("errors")
         if errors:
-            # Error messages may contain user data; expose only a generic failure.
             raise ShopifyAPIError("Shopify GraphQL query returned errors")
         data = body.get("data")
         if not isinstance(data, dict):
