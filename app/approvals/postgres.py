@@ -87,13 +87,7 @@ class PostgresApprovalRepository:
             row = cur.fetchone()
             if row is None:
                 return None
-            record = dict(row)
-            self._record_event(
-                cur, action_id=action_id, owner_id=owner_id,
-                event_type="consumed", actor_id=owner_id,
-                action_type=action_type, payload_sha256=digest,
-            )
-            return record
+            return dict(row)
 
     def list_for_owner(
         self, owner_id: str, *, limit: int = 50,
@@ -152,4 +146,12 @@ class PostgresApprovalRepository:
                 (action_id, owner_id, action_type, digest),
             )
             row = cur.fetchone()
-            return dict(row) if row else None
+            if row is None:
+                return None
+            record = dict(row)
+            self._record_event(
+                cur, action_id=action_id, owner_id=owner_id,
+                event_type="consumed", actor_id=owner_id,
+                action_type=action_type, payload_sha256=digest,
+            )
+            return record
