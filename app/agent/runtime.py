@@ -30,18 +30,11 @@ class AgentRuntime:
         for step in task.steps:
             try:
                 tool = self.registry.get(step.tool_name)
-                if tool.side_effecting:
-                    approval = approvals.get(step.tool_name)
-                    if approval is None:
-                        raise PermissionError("Explicit approval is required for this tool")
-                    expected_action = tool.approval_action
-                    if not expected_action or approval.action_type != expected_action:
-                        raise PermissionError("Approval does not match the requested action")
-                    require_approval(approval)
+                approval = approvals.get(step.tool_name)
                 result = self.registry.invoke(
                     step.tool_name,
                     step.arguments,
-                    approved=tool.side_effecting,
+                    approval=approval,
                 )
                 completed.append(replace(step, status=StepStatus.SUCCEEDED, result=result))
             except Exception as exc:  # noqa: BLE001 - tool failures become durable task failures
