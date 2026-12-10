@@ -14,10 +14,11 @@ Approval records are persisted in PostgreSQL and are scoped to the authenticated
 - `GET /v1/approvals`: list the authenticated owner's records.
 - `GET /v1/approvals/{action_id}`: fetch one owner's record; foreign records return 404.
 - `POST /v1/approvals/{action_id}/decision`: body `{"approve": true}` or `false`.
+- `GET /v1/approval-events?limit=100`: owner-scoped audit history (maximum 200 entries).
 
 All endpoints require a verified HS256 JWT. Owner identity comes only from the token subject. The API does not execute an approved action.
 
 ## Execution safety and limitations
 The repository exposes an atomic single-use `consume` operation for a future executor. The current worker still rejects side-effecting handlers and does not consume approvals or execute store mutations. This is intentional: approval persistence alone is not sufficient to authorize execution until an executor can atomically validate and consume the exact action immediately before the side effect.
 
-Apply `migrations/003_action_approvals.sql` after migrations 001 and 002. The migration is not run automatically. Unit tests use a fake connection; a real PostgreSQL integration test and live deployment are not yet available.
+Apply `migrations/004_approval_events.sql` after migrations 001–003. Proposal, approval/rejection, and consumption events are inserted in the same database transaction as the corresponding state change. The API exposes only the authenticated owner's event history. The table is append-only by application convention; database-level privilege enforcement and external tamper-evident log shipping are not yet configured. Migrations are not run automatically.
