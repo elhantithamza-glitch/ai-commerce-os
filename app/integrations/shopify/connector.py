@@ -1,8 +1,8 @@
 """Read-only Shopify Admin GraphQL adapter with injectable transport."""
 from __future__ import annotations
 
-from collections.abc import Callable
 import json
+from collections.abc import Callable
 from typing import Any
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
