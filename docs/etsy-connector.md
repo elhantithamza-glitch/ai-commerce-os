@@ -28,7 +28,7 @@ Set these values in local .env or a deployment secret manager; never commit real
 
 Etsy's current Open API v3 OAuth authorization-code flow requires PKCE with S256, a 43–128 character verifier, an HTTPS redirect URI, and recommends a high-entropy one-time state value. The API key is required on every request; OAuth is additionally required for private/scoped endpoints. Access tokens expire after 3600 seconds in the documented example and a refresh token is supplied. The refresh token has a longer functional lifetime (documented as 90 days).
 
-This repository phase does not yet implement Etsy OAuth URL/PKCE helpers, callback/session handling, encrypted Etsy token storage, automatic refresh scheduling, webhook ingestion, or live-account verification. No Etsy account is connected. No write scopes are requested by this adapter.
+The repository now includes PKCE verifier/challenge generation, an authorization URL builder restricted to read-only scopes, callback state verification, authorization-code exchange, and refresh-token exchange helpers. The host application must persist the state and verifier in a secure server-side session and consume them once. HTTP callback/session routes, encrypted Etsy token storage, automatic refresh scheduling, webhook ingestion, and live-account verification remain outstanding. No Etsy account is connected. No write scopes are requested by this adapter.
 
 ## Official references
 
