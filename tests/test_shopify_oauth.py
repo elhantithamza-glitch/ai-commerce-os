@@ -55,3 +55,30 @@ def test_oauth_rejects_invalid_shop_and_incomplete_token_response():
         client.exchange_code("evil.example", "code")
     with pytest.raises(ShopifyOAuthError, match="expiring"):
         client.exchange_code("demo-store.myshopify.com", "code")
+
+
+def test_authorization_url_requests_only_approved_read_scopes():
+    from urllib.parse import parse_qs, urlparse
+
+    from app.integrations.shopify.oauth import build_authorization_url
+
+    url = build_authorization_url(
+        "demo-store.myshopify.com", "client-id",
+        "https://app.example.com/shopify/callback", "csrf-state",
+    )
+    parsed = urlparse(url)
+    assert parsed.scheme == "https"
+    assert parsed.netloc == "demo-store.myshopify.com"
+    params = parse_qs(parsed.query)
+    assert params["scope"] == ["read_products,read_orders"]
+    assert params["state"] == ["csrf-state"]
+    with pytest.raises(ShopifyOAuthError, match="read-only"):
+        build_authorization_url(
+            "demo-store.myshopify.com", "client-id",
+            "https://app.example.com/callback", "state", ("write_products",),
+        )
+    with pytest.raises(ShopifyOAuthError, match="HTTPS"):
+        build_authorization_url(
+            "demo-store.myshopify.com", "client-id",
+            "http://app.example.com/callback", "state",
+        )
