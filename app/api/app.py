@@ -1,6 +1,8 @@
 """FastAPI application factory; persistence and identity are injected by deployment."""
 from __future__ import annotations
 
+from typing import Annotated
+
 from uuid import uuid4
 
 from fastapi import Depends, FastAPI, HTTPException
@@ -58,7 +60,7 @@ def create_app(
     @api.get("/v1/accounts", tags=["accounts"])
     def list_accounts(
         owner_id: str = Depends(get_current_owner),
-        service: StoreAccountService = Depends(accounts),
+        service: Annotated[StoreAccountService, Depends(accounts)],
     ) -> dict[str, list[dict[str, str | None]]]:
         return {"accounts": [
             {
