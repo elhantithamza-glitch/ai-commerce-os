@@ -1,7 +1,7 @@
 import sqlite3
 
-from cryptography.fernet import Fernet
 import pytest
+from cryptography.fernet import Fernet
 
 from app.integrations.ebay.config import EbayConfig
 from app.integrations.ebay.lifecycle import EbayTokenLifecycle
