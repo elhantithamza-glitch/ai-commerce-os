@@ -21,7 +21,8 @@
 - Read-only Open API v3 adapter for shop listings, receipts/orders, and derived sales summaries.
 - Uses API key plus OAuth bearer token headers; products require listings_r and orders/sales require transactions_r.
 - Offset pagination and bounded retries for transient network, HTTP 429, and HTTP 5xx failures.
-- Not yet implemented: OAuth PKCE/callback/session handling, encrypted Etsy token persistence, automatic refresh scheduler, webhooks, and live-account verification.
+- OAuth PKCE verifier/challenge, read-only authorization URL, callback state verification, authorization-code exchange, and refresh-token exchange helpers are implemented.
+- Not yet implemented: HTTP callback/session routes, encrypted Etsy token persistence, automatic refresh scheduler, webhooks, and live-account verification.
 - No live Etsy account is connected.
 
 ## Not implemented yet
