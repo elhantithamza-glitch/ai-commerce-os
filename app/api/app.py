@@ -101,7 +101,7 @@ def create_app(
         account_id: str,
         payload: AccountStatusRequest,
         owner_id: str = Depends(get_current_owner),
-        service: StoreAccountService = Depends(accounts),
+        service: Annotated[StoreAccountService, Depends(accounts)],
     ) -> dict[str, str]:
         try:
             updated = service.set_status(
