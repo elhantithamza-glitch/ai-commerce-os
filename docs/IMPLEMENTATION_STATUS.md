@@ -31,7 +31,7 @@
 - Products require view_profile; sales/orders require view_sales.
 - Sales use opaque page_key cursor pagination; requests use Authorization Bearer headers and bounded retries.
 - No product edits, publishing, refunds, or other write methods are exposed.
-- Gumroad access tokens are seller-generated long-lived secrets; encrypted token persistence and live-account verification remain outstanding.
+- Gumroad access tokens are seller-generated long-lived secrets; encrypted local SQLite token storage is implemented. Live-account verification and production secret management remain outstanding.
 - No live Gumroad account is connected.
 
 ## Not implemented yet
