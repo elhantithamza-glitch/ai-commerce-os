@@ -1,5 +1,6 @@
-import pytest
 from urllib.parse import parse_qs, urlparse
+
+import pytest
 
 from app.integrations.ebay.config import EbayConfig
 from app.integrations.ebay.oauth import (
