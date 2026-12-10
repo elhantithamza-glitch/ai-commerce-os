@@ -3,7 +3,7 @@ from dataclasses import replace
 
 from app.agent.models import AgentTask, StepStatus, TaskStatus
 from app.agent.tools import ToolRegistry
-from app.core.approval import ActionRequest, require_approval
+from app.core.approval import ActionRequest
 
 
 class AgentRuntime:
@@ -29,7 +29,6 @@ class AgentRuntime:
 
         for step in task.steps:
             try:
-                tool = self.registry.get(step.tool_name)
                 approval = approvals.get(step.tool_name)
                 result = self.registry.invoke(
                     step.tool_name,
