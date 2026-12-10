@@ -167,7 +167,7 @@ class PostgresApprovalRepository:
             record = dict(row)
             self._record_event(
                 cur, action_id=action_id, owner_id=owner_id,
-                event_type="consumed", actor_id=owner_id,
+                event_type="consumed", actor_id="executor",
                 action_type=action_type, payload_sha256=digest,
             )
             return record
