@@ -1,28 +1,25 @@
 # Commerce connectors
 
+## Implementation order
+
+1. Shopify (first adapter implemented; read-only prototype).
+2. Etsy.
+3. Gumroad.
+4. eBay (intentionally last, per project decision).
+
 ## Current scope
 
-This phase adds a platform-neutral, read-only adapter contract and an explicit registry. The contract exposes only product, order, and sales reads. There are deliberately no publish, edit, purchase, refund, payout, or delete methods.
-
-Supported platform names planned for adapters: eBay, Shopify, Etsy, and Gumroad. This commit does not implement live API calls for those platforms and does not connect any store account. The test adapter is an in-memory fake used only to verify the contract.
+The platform-neutral adapter contract and explicit registry expose product, order, and sales reads only. There are deliberately no publish, edit, purchase, refund, payout, or delete methods. Shopify now has a first provider adapter; see [Shopify connector](shopify-connector.md). Etsy, Gumroad, and eBay remain planned adapters.
 
 ## Safety rules
 
 - A connector must be explicitly registered; unknown platforms are rejected.
 - Only connectors reporting READY can be retrieved for use.
 - Adapters declare their granted read scopes using ReadScope.
-- Each read request is expected to enforce a bounded page size (1–100).
+- Each read request enforces a bounded page size (1–100).
 - Credentials belong in a local environment file or deployment secret manager, never source control.
-- Write operations must be introduced separately through the approval system and must require an explicit ActionRequest approval. They are out of scope here.
-
-## Next implementation steps
-
-1. Add provider-specific OAuth/token lifecycle with least-privilege scopes.
-2. Implement read-only adapters, starting with eBay and Shopify, with pagination and rate-limit handling.
-3. Add normalized product/order/sales mapping and redact personal data from logs.
-4. Add contract tests against recorded, sanitized fixtures before any live account connection.
-5. Add an explicit user-controlled connection flow and encrypted token storage before production use.
+- Write operations must be introduced separately through the approval system and require an explicit ActionRequest approval. They are out of scope here.
 
 ## Production status
 
-This is an architecture prototype. No live store data is retrieved, no OAuth callback is deployed, and no tokens are stored. SQLite remains a local prototype for memory and queue; distributed production infrastructure is separate work.
+The Shopify adapter is an integration prototype, not a live store connection. OAuth install/callback, encrypted token storage, pagination, rate-limit backoff, and live-account verification remain outstanding. No store account has been connected and no store data has been accessed. SQLite remains a local prototype for memory and queue; distributed production infrastructure is separate work.
