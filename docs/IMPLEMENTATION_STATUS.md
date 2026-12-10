@@ -35,9 +35,16 @@
 - Gumroad access tokens are seller-generated long-lived secrets; encrypted local SQLite token storage is implemented. Live-account verification and production secret management remain outstanding.
 - No live Gumroad account is connected.
 
+## eBay integration (OAuth foundation; read-only)
+- Environment-specific OAuth authorization URL and signed, expiring CSRF state helpers.
+- Authorization-code exchange and refresh-token exchange using eBay's Basic client authentication.
+- Strict allow-list for read-only Inventory and Fulfillment scopes; write scopes are rejected.
+- Encrypted local SQLite token vault and lifecycle service for callback validation and access-token refresh.
+- Not yet implemented: eBay Inventory/Fulfillment read endpoints, production callback/session routes, scheduled refresh, live-account verification, and distributed secret management.
+- No live eBay account is connected.
+
 ## Not implemented yet
 - Gumroad OAuth consent/callback orchestration and live-account verification.
-- eBay OAuth routes and callback (kept last in connector order).
 - Production database models and migrations.
 - Supplier, SKU, inventory, listing, and order persistence.
 - Webhook ingestion and idempotency.
