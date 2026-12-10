@@ -60,6 +60,15 @@
 - Account ownership is enforced in the service/repository layer. A production identity provider and authenticated user-to-owner mapping are still required before exposing account CRUD through HTTP.
 - Tests cover platform validation, owner isolation, and safe pending initial status.
 
+## Authenticated account API foundation (prototype)
+- HS256 JWT verification uses the standard library, validates signature, subject, expiration, and optional issuer/audience claims.
+- Account list/create/status endpoints derive owner identity only from the verified JWT subject; no owner_id is accepted from request payloads.
+- Foreign account status updates return 404, avoiding cross-owner disclosure.
+- API accepts only account metadata; OAuth credentials remain outside this API.
+- Deployment must configure AI_COMMERCE_JWT_SECRET (at least 32 bytes) and preferably issuer/audience. An external identity provider/token issuer is not yet integrated.
+- PostgreSQL account repository and account service exist, but production database provisioning, connection pooling, migrations, and runtime dependency wiring remain outstanding.
+- Account API is not ready for public production exposure until identity-provider integration, rate limiting, audit logging, and deployment security review are complete.
+
 ## Not implemented yet
 - Gumroad OAuth consent/callback orchestration and live-account verification.
 - Production database models and migrations.
