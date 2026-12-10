@@ -112,7 +112,7 @@ class Worker:
             # A lost lease must never be converted into a retry using a stale token.
             if not lease_lost.is_set():
                 self._fail(job, "PermissionError")
-        except Exception as exc:  # noqa: BLE001 - queue stores only sanitized exception types
+        except Exception as exc:
             if not lease_lost.is_set():
                 logger.exception("Task %s failed", job.job_id)
                 self._fail(job, type(exc).__name__)
@@ -144,7 +144,7 @@ class Worker:
                 self.queue.extend_lease(
                     job.job_id, job.lease_token or "", lease=self.lease
                 )
-            except Exception:  # noqa: BLE001 - heartbeat failure fences completion
+            except Exception:
                 logger.exception("Could not renew lease for job %s", job.job_id)
                 lease_lost.set()
                 return
