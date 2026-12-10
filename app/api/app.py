@@ -59,7 +59,7 @@ def create_app(
 
     @api.get("/v1/accounts", tags=["accounts"])
     def list_accounts(
-        owner_id: str = Depends(get_current_owner),
+        owner_id: Annotated[str, Depends(get_current_owner)],
         service: Annotated[StoreAccountService, Depends(accounts)],
     ) -> dict[str, list[dict[str, str | None]]]:
         return {"accounts": [
