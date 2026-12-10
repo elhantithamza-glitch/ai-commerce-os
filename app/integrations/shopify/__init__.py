@@ -1,5 +1,16 @@
-"""Read-only Shopify Admin GraphQL integration."""
+"""Shopify read-only Admin API integration and OAuth support."""
 from app.integrations.shopify.config import ShopifyConfig
 from app.integrations.shopify.connector import ShopifyConnector
+from app.integrations.shopify.oauth import ShopifyOAuthError, ShopifyTokenClient, new_oauth_state, verify_oauth_callback
+from app.integrations.shopify.token_store import EncryptedShopifyTokenStore, ShopifyTokenStoreError
 
-__all__ = ["ShopifyConfig", "ShopifyConnector"]
+__all__ = [
+    "EncryptedShopifyTokenStore",
+    "ShopifyConfig",
+    "ShopifyConnector",
+    "ShopifyOAuthError",
+    "ShopifyTokenClient",
+    "ShopifyTokenStoreError",
+    "new_oauth_state",
+    "verify_oauth_callback",
+]
