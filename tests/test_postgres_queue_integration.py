@@ -2,6 +2,7 @@
 
 The test uses an isolated schema in a disposable CI database.
 """
+# ruff: noqa: I001
 from __future__ import annotations
 
 import os
