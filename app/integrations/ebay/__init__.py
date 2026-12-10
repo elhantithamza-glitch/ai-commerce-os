@@ -10,7 +10,7 @@ from app.integrations.ebay.oauth import (
     verify_callback_state,
     verify_oauth_state,
 )
-from app.integrations.ebay.token_store import EncryptedEbayTokenStore, EbayTokenStoreError
+from app.integrations.ebay.token_store import EbayTokenStoreError, EncryptedEbayTokenStore
 
 __all__ = [
     "EBAY_READ_SCOPES",
