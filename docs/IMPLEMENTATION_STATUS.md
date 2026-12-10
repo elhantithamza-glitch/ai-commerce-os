@@ -26,8 +26,16 @@
 - Not yet implemented: HTTP callback/session routes, server-side one-time state/PKCE verifier persistence, automatic refresh scheduler, production secret management, distributed token storage, webhook ingestion, concurrency/recovery hardening, and live-account verification.
 - No live Etsy account is connected.
 
+## Gumroad integration (prototype)
+- Read-only API v2 adapter for the authenticated seller's products and sales.
+- Products require view_profile; sales/orders require view_sales.
+- Sales use opaque page_key cursor pagination; requests use Authorization Bearer headers and bounded retries.
+- No product edits, publishing, refunds, or other write methods are exposed.
+- Gumroad access tokens are seller-generated long-lived secrets; encrypted token persistence and live-account verification remain outstanding.
+- No live Gumroad account is connected.
+
 ## Not implemented yet
-- Gumroad read-only adapter and OAuth/token handling if supported by its current API model.
+- Production OAuth/account connection management and encrypted Gumroad token vault.
 - eBay OAuth routes and callback (kept last in connector order).
 - Production database models and migrations.
 - Supplier, SKU, inventory, listing, and order persistence.
