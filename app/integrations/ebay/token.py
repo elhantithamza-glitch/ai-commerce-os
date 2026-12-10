@@ -1,6 +1,7 @@
 """eBay OAuth token exchange and refresh helpers."""
 import base64
 import json
+from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
@@ -30,7 +31,7 @@ def _request_token(config: EbayConfig, form: dict[str, str], timeout: float) -> 
     try:
         with urlopen(request, timeout=timeout) as response:
             payload = json.loads(response.read().decode("utf-8"))
-    except Exception as exc:
+    except (HTTPError, OSError, TimeoutError, json.JSONDecodeError, UnicodeDecodeError) as exc:
         # Do not include request headers, credentials, or token values in errors.
         status = getattr(exc, "code", None)
         if status:
