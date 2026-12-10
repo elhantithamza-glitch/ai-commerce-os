@@ -100,7 +100,7 @@ def create_app(
     def update_account_status(
         account_id: str,
         payload: AccountStatusRequest,
-        owner_id: str = Depends(get_current_owner),
+        owner_id: Annotated[str, Depends(get_current_owner)],
         service: Annotated[StoreAccountService, Depends(accounts)],
     ) -> dict[str, str]:
         try:
