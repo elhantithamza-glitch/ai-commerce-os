@@ -71,6 +71,18 @@ def test_postgres_queue_persistence_retry_lease_fencing_and_owner_cancel():
         assert queue.cancel(cancellable.job_id, "owner-b") is False
         assert queue.cancel(cancellable.job_id, "owner-a") is True
         assert queue.get(cancellable.job_id).status is JobStatus.CANCELLED
+
+        terminal = queue.enqueue(
+            "owner-a", "research.prepare", {"query": "fails"}, max_attempts=1
+        )
+        claimed = queue.claim_next()
+        assert claimed is not None and claimed.job_id == terminal.job_id
+        failed = queue.fail(terminal.job_id, claimed.lease_token, "expected failure")
+        assert failed.status is JobStatus.FAILED
+        assert [item.job_id for item in queue.list_failed_for_owner("owner-a")] == [
+            terminal.job_id
+        ]
+        assert queue.list_failed_for_owner("owner-b") == []
     finally:
         with psycopg.connect(DATABASE_URL, autocommit=True) as admin:
             admin.execute(f'DROP SCHEMA IF EXISTS "{schema}" CASCADE')
