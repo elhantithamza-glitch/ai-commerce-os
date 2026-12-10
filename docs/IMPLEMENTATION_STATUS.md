@@ -45,6 +45,14 @@
 - Not yet implemented: production callback/session routes, scheduled refresh, live-account verification, and distributed secret management.
 - No live eBay account is connected.
 
+## Unified read-only sync foundation (prototype)
+- Platform-independent sync service calls the registered Shopify, Etsy, Gumroad, and eBay adapters for products, orders, and sales.
+- PostgreSQL initial schema for store accounts, normalized commerce records, and sync runs is available in migrations/001_initial.sql.
+- PostgreSQL repository uses idempotent upserts keyed by account, record type, and external ID; connection pooling and migration execution remain deployment responsibilities.
+- Sync failures are isolated per data type and raw exception messages are not returned, reducing accidental credential leakage.
+- Unit tests cover successful sync, idempotent repeat sync, input validation, and sanitized failures.
+- This layer is not yet exposed through an HTTP API or scheduled worker; no database has been provisioned or connected.
+
 ## Not implemented yet
 - Gumroad OAuth consent/callback orchestration and live-account verification.
 - Production database models and migrations.
