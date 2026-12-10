@@ -110,8 +110,8 @@ class PostgresTaskQueue:
                         OR (status = 'running' AND locked_until <= %s
                             AND attempts < max_attempts)
                      ORDER BY available_at, created_at
-                     FOR UPDATE SKIP LOCKED
                      LIMIT 1
+                     FOR UPDATE SKIP LOCKED
                 )
                 UPDATE jobs AS job
                    SET status = 'running',
