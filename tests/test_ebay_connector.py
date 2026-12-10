@@ -53,7 +53,7 @@ def test_ebay_connector_paginates_orders_and_fails_closed_on_bad_payload():
         if "offset=0" in url:
             return {"orders": [{"orderId": "1"}]}
         return {"orders": [{"orderId": "2"}]}
-    connector = EbayConnector(config((ORD,)), "token", transport=transport)
+    connector = EbayConnector(config((ORD,)), "token", transport=transport, page_size=1)
     assert [x.external_id for x in connector.list_orders(limit=2)] == ["1", "2"]
     assert "offset=1" in calls[1]
     bad = EbayConnector(config((ORD,)), "token", transport=lambda *args: {})
