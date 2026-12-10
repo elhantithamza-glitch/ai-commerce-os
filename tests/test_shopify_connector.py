@@ -60,3 +60,36 @@ def test_invalid_limit_and_graphql_errors_are_rejected():
         connector.list_products(limit=101)
     with pytest.raises(ShopifyAPIError, match="returned errors"):
         connector.list_products()
+
+
+def test_products_follow_cursor_pages_and_stop_at_requested_limit():
+    calls = []
+
+    def transport(url, token, payload, timeout):
+        calls.append(payload["variables"])
+        if len(calls) == 1:
+            return {"data": {"products": {
+                "edges": [{"node": {"id": "p1"}}, {"node": {"id": "p2"}}],
+                "pageInfo": {"hasNextPage": True, "endCursor": "cursor-1"},
+            }}}
+        return {"data": {"products": {
+            "edges": [{"node": {"id": "p3"}}, {"node": {"id": "p4"}}],
+            "pageInfo": {"hasNextPage": False, "endCursor": "cursor-2"},
+        }}}
+
+    connector = ShopifyConnector(config(), transport=transport, page_size=2)
+    records = connector.list_products(limit=3)
+    assert [record.external_id for record in records] == ["p1", "p2", "p3"]
+    assert calls == [{"first": 2, "after": None}, {"first": 1, "after": "cursor-1"}]
+
+
+def test_pagination_rejects_repeated_or_missing_cursor():
+    def transport(url, token, payload, timeout):
+        return {"data": {"products": {
+            "edges": [{"node": {"id": "p1"}}],
+            "pageInfo": {"hasNextPage": True, "endCursor": "same"},
+        }}}
+
+    connector = ShopifyConnector(config(), transport=transport, page_size=1)
+    with pytest.raises(ShopifyAPIError, match="cursor"):
+        connector.list_products(limit=3)
