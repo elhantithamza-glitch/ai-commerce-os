@@ -66,7 +66,8 @@
 - Foreign account status updates return 404, avoiding cross-owner disclosure.
 - API accepts only account metadata; OAuth credentials remain outside this API.
 - Deployment must configure AI_COMMERCE_JWT_SECRET (at least 32 bytes) and preferably issuer/audience. An external identity provider/token issuer is not yet integrated.
-- PostgreSQL account repository and account service exist, but production database provisioning, connection pooling, migrations, and runtime dependency wiring remain outstanding.
+- PostgreSQL account repository, account service, connection-pool runtime factory, and migration-first deployment instructions are implemented as prototypes.
+- Production database provisioning, identity-provider integration, live connection verification, rate limiting, and audit logging remain outstanding.
 - Account API is not ready for public production exposure until identity-provider integration, rate limiting, audit logging, and deployment security review are complete.
 
 ## PostgreSQL runtime wiring (prototype)
@@ -76,9 +77,9 @@
 - The runtime does not auto-run migrations, issue JWTs, connect real commerce stores, or deploy itself to Railway.
 - Railway service creation, database provisioning, secret configuration, and production verification remain pending.
 
-## Not implemented yet
+## PostgreSQL task queue (prototype)\n- Added a PostgreSQL queue adapter with concurrent claims using `FOR UPDATE SKIP LOCKED`.\n- Includes bounded retries, delayed jobs, expired-lease recovery, lease renewal, and lease-token fencing for completion/failure.\n- Added migration `002_task_queue.sql` and focused unit tests for claim selection and lease validation.\n- Not yet connected to an API endpoint, worker process, scheduler, or Railway deployment; real-PostgreSQL integration tests remain outstanding.\n\n## Not implemented yet
 - Gumroad OAuth consent/callback orchestration and live-account verification.
-- Production database models and migrations.
+- Production database provisioning and verified migration execution against a live PostgreSQL instance.
 - Supplier, SKU, inventory, listing, and order persistence.
 - Webhook ingestion and idempotency.
 - UI, deployment, and end-to-end sandbox tests.
