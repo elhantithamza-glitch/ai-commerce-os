@@ -497,3 +497,33 @@ def test_service_bridge_fails_closed_when_configuration_is_missing(monkeypatch):
         headers={"Authorization": "Bearer arbitrary"},
     )
     assert response.status_code == 503
+
+
+
+def test_service_bridge_exposes_shopify_inventory_without_live_credentials(monkeypatch):
+    from app.connectors.bootstrap import build_connector_registry
+
+    secret = "service-signing-secret-at-least-32-bytes"
+    monkeypatch.setenv("AI_COMMERCE_SERVICE_JWT_SECRET", secret)
+    monkeypatch.setenv("AI_COMMERCE_SERVICE_JWT_ISSUER", "ai-future-os")
+    monkeypatch.setenv("AI_COMMERCE_SERVICE_JWT_AUDIENCE", "ai-commerce-os")
+    for name in (
+        "SHOPIFY_SHOP_DOMAIN",
+        "SHOPIFY_ACCESS_TOKEN",
+        "SHOPIFY_SCOPES",
+        "SHOPIFY_API_VERSION",
+    ):
+        monkeypatch.delenv(name, raising=False)
+
+    client = TestClient(create_app(build_connector_registry()))
+    token = make_service_jwt(secret, "tenant-a")
+
+    response = client.get(
+        "/v1/integration/connectors",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "connectors": {"shopify": {"status": "not_configured"}}
+    }
