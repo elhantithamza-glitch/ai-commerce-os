@@ -265,6 +265,7 @@ def test_approval_event_api_is_owner_scoped_and_validates_limit(monkeypatch):
 class MemoryTaskQueue:
     def __init__(self):
         from types import SimpleNamespace
+
         from app.queue.store import JobStatus
 
         self.items = {}
