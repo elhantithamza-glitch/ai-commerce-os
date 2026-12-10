@@ -3,13 +3,13 @@
 ## Implementation order
 
 1. Shopify (first adapter implemented; read-only prototype).
-2. Etsy.
-3. Gumroad.
+2. Etsy (read-only adapter prototype implemented; OAuth/token lifecycle pending).
+3. Gumroad (planned).
 4. eBay (intentionally last, per project decision).
 
 ## Current scope
 
-The platform-neutral adapter contract and explicit registry expose product, order, and sales reads only. There are deliberately no publish, edit, purchase, refund, payout, or delete methods. Shopify now has a first provider adapter; see [Shopify connector](shopify-connector.md). Etsy, Gumroad, and eBay remain planned adapters.
+The platform-neutral adapter contract and explicit registry expose product, order, and sales reads only. There are deliberately no publish, edit, purchase, refund, payout, or delete methods. Shopify and Etsy now have first read-only provider adapters; see [Shopify connector](shopify-connector.md) and [Etsy connector](etsy-connector.md). Gumroad and eBay remain planned adapters.
 
 ## Safety rules
 
@@ -22,4 +22,4 @@ The platform-neutral adapter contract and explicit registry expose product, orde
 
 ## Production status
 
-The Shopify adapter is an integration prototype, not a live store connection. OAuth install/callback, encrypted token storage, pagination, rate-limit backoff, and live-account verification remain outstanding. No store account has been connected and no store data has been accessed. SQLite remains a local prototype for memory and queue; distributed production infrastructure is separate work.
+Shopify has read-only product/order/sales reads, OAuth callback verification and scope checks, encrypted local token storage, cursor pagination, and bounded transient retries; production HTTP routes, server-side session storage, scheduled token refresh, distributed secret/token infrastructure, and live-account verification remain outstanding. Etsy has read-only listing/receipt/sales reads, offset pagination, and bounded transient retries; OAuth PKCE/callback, encrypted token storage, scheduled refresh, and live-account verification remain outstanding. Neither platform is connected to a live store. No store account has been connected and no store data has been accessed. SQLite remains a local prototype for memory and queue; distributed production infrastructure is separate work.
