@@ -44,3 +44,19 @@ The repository currently contains configuration and approval primitives only. It
 - Duplicate webhook delivery is idempotent.
 - Sandbox order/listing tests pass.
 - Production credentials and account permissions are explicitly configured by the account owner.
+
+
+## OAuth token lifecycle implementation
+
+The eBay OAuth module now includes:
+- Authorization URL generation with signed, expiring state.
+- Authorization-code exchange for a user access token and refresh token.
+- Refresh-token exchange for a renewed user access token.
+- Sandbox/production endpoint selection from validated configuration.
+- Basic client authentication and form-encoded requests.
+
+Security constraints:
+- Authorization codes are runtime-only and must not be persisted.
+- Access and refresh tokens must be stored only in a secret manager or encrypted database field; never log or return them to client-facing pages.
+- The current implementation deliberately does not persist tokens. A secure token vault and callback route are the next integration tasks.
+- Production authorization remains disabled until the owner completes eBay Developer Program setup and explicitly authorizes the application.
