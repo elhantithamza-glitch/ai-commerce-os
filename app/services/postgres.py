@@ -45,7 +45,6 @@ class PostgresSyncRepository:
                 payload = EXCLUDED.payload,
                 synced_at = NOW()
         """
-        with self._connection_factory() as connection:
-            with connection.cursor() as cursor:
-                cursor.executemany(statement, rows)
+        with self._connection_factory() as connection, connection.cursor() as cursor:
+            cursor.executemany(statement, rows)
         return len(rows)
