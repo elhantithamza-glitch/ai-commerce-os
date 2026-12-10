@@ -4,6 +4,7 @@ from app.integrations.shopify.connector import ShopifyConnector
 from app.integrations.shopify.oauth import (
     ShopifyOAuthError,
     ShopifyTokenClient,
+    build_authorization_url,
     new_oauth_state,
     verify_oauth_callback,
 )
@@ -15,6 +16,7 @@ __all__ = [
     "ShopifyConnector",
     "ShopifyOAuthError",
     "ShopifyTokenClient",
+    "build_authorization_url",
     "ShopifyTokenStoreError",
     "new_oauth_state",
     "verify_oauth_callback",
