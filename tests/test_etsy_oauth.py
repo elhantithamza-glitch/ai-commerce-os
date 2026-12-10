@@ -84,3 +84,17 @@ def test_callback_state_and_token_response_validation_fail_closed():
     client = EtsyTokenClient("etsy-key", transport=lambda *args: {"access_token": "only"})
     with pytest.raises(EtsyOAuthError, match="missing required"):
         client.refresh("refresh-token")
+
+
+def test_token_client_rejects_write_scopes_even_if_returned_by_provider():
+    client = EtsyTokenClient(
+        "etsy-key",
+        transport=lambda *args: {
+            "access_token": "12345.access",
+            "refresh_token": "12345.refresh",
+            "expires_in": 3600,
+            "scope": "listings_r listings_w",
+        },
+    )
+    with pytest.raises(EtsyOAuthError, match="read-only"):
+        client.refresh("12345.refresh")
