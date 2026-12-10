@@ -260,3 +260,86 @@ def test_approval_event_api_is_owner_scoped_and_validates_limit(monkeypatch):
     assert own.json()["events"][0]["event_type"] == "proposed"
     assert foreign.json() == {"events": []}
     assert invalid.status_code == 422
+
+
+class MemoryTaskQueue:
+    def __init__(self):
+        from types import SimpleNamespace
+        from app.queue.store import JobStatus
+
+        self.items = {}
+        self._record = SimpleNamespace
+        self._status = JobStatus
+
+    def enqueue(self, user_id, task_type, payload):
+        item = self._record(
+            job_id="job-1", user_id=user_id, task_type=task_type, payload=payload,
+            status=self._status.QUEUED, attempts=0, max_attempts=3,
+            created_at="2026-12-10T00:00:00Z", updated_at="2026-12-10T00:00:00Z",
+            result=None, last_error=None,
+        )
+        self.items[item.job_id] = item
+        return item
+
+    def get(self, job_id):
+        return self.items.get(job_id)
+
+    def cancel(self, job_id, user_id):
+        item = self.items.get(job_id)
+        if item is None or item.user_id != user_id or item.status != self._status.QUEUED:
+            return False
+        item.status = self._status.CANCELLED
+        return True
+
+
+def test_jobs_api_enqueues_only_allowlisted_task_and_scopes_status(monkeypatch):
+    secret = "test-signing-secret-at-least-32-bytes"
+    monkeypatch.setenv("AI_COMMERCE_JWT_SECRET", secret)
+    queue = MemoryTaskQueue()
+    client = TestClient(create_app(ConnectorRegistry(), task_queue=queue))
+    owner = make_jwt(secret, "owner-a")
+    other = make_jwt(secret, "owner-b")
+
+    created = client.post(
+        "/v1/jobs",
+        headers={"Authorization": f"Bearer {owner}"},
+        json={"task_type": "research.prepare", "payload": {"query": "market"}},
+    )
+    assert created.status_code == 202
+    assert created.json()["status"] == "queued"
+    assert client.get(
+        "/v1/jobs/job-1", headers={"Authorization": f"Bearer {other}"}
+    ).status_code == 404
+    assert client.get(
+        "/v1/jobs/job-1", headers={"Authorization": f"Bearer {owner}"}
+    ).json()["job_id"] == "job-1"
+
+    forbidden = client.post(
+        "/v1/jobs",
+        headers={"Authorization": f"Bearer {owner}"},
+        json={"task_type": "store.publish", "payload": {}},
+    )
+    assert forbidden.status_code == 422
+
+
+def test_jobs_api_cancellation_is_owner_scoped(monkeypatch):
+    secret = "test-signing-secret-at-least-32-bytes"
+    monkeypatch.setenv("AI_COMMERCE_JWT_SECRET", secret)
+    queue = MemoryTaskQueue()
+    client = TestClient(create_app(ConnectorRegistry(), task_queue=queue))
+    owner = make_jwt(secret, "owner-a")
+    other = make_jwt(secret, "owner-b")
+    client.post(
+        "/v1/jobs",
+        headers={"Authorization": f"Bearer {owner}"},
+        json={"task_type": "research.prepare", "payload": {"query": "market"}},
+    )
+    denied = client.post(
+        "/v1/jobs/job-1/cancel", headers={"Authorization": f"Bearer {other}"}
+    )
+    assert denied.status_code == 404
+    cancelled = client.post(
+        "/v1/jobs/job-1/cancel", headers={"Authorization": f"Bearer {owner}"}
+    )
+    assert cancelled.status_code == 200
+    assert cancelled.json() == {"status": "cancelled"}
