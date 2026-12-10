@@ -40,7 +40,9 @@
 - Authorization-code exchange and refresh-token exchange using eBay's Basic client authentication.
 - Strict allow-list for read-only Inventory and Fulfillment scopes; write scopes are rejected.
 - Encrypted local SQLite token vault and lifecycle service for callback validation and access-token refresh.
-- Not yet implemented: eBay Inventory/Fulfillment read endpoints, production callback/session routes, scheduled refresh, live-account verification, and distributed secret management.
+- Read-only Sell Inventory API SKU reads and Sell Fulfillment API order reads; sales are derived from order records.
+- Separate read scopes for Inventory and Fulfillment, bounded pagination, transient retries, and no write methods.
+- Not yet implemented: production callback/session routes, scheduled refresh, live-account verification, and distributed secret management.
 - No live eBay account is connected.
 
 ## Not implemented yet
