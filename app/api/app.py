@@ -1,7 +1,6 @@
 """FastAPI application factory; persistence and identity are injected by deployment."""
 
 from typing import Annotated
-
 from uuid import uuid4
 
 from fastapi import Depends, FastAPI, HTTPException
