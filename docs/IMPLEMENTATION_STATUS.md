@@ -8,6 +8,15 @@
 - eBay environment configuration validation.
 - Unit tests for approval, sourcing, and configuration.
 
+## Shopify integration (prototype)
+- Read-only Admin GraphQL adapter for products, orders, and derived sales summaries.
+- Cursor pagination with bounded retries for transient network, HTTP 429, and HTTP 5xx failures.
+- OAuth authorization URL builder restricted to approved read-only scopes.
+- Callback HMAC/state verification and granted-scope enforcement in a lifecycle service.
+- Encrypted local SQLite token vault with token-pair rotation.
+- Not yet implemented: HTTP install/callback routes, server-side one-time state/session storage, automatic refresh scheduler, production secret management, distributed token storage, webhooks, and live-store verification.
+- No live Shopify store is connected.
+
 ## Not implemented yet
 - eBay OAuth routes and callback.
 - Encrypted token persistence and refresh handling.
