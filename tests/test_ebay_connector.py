@@ -1,6 +1,6 @@
 import pytest
 
-from app.connectors.types import ConnectorStatus, ReadScope
+from app.connectors.types import ConnectorStatus
 from app.integrations.ebay.config import EbayConfig
 from app.integrations.ebay.connector import EbayAPIError, EbayConnector
 
