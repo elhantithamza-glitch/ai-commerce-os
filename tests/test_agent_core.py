@@ -31,7 +31,8 @@ def test_registry_blocks_unapproved_side_effects():
     registry.register(ToolSpec("orders.refund", lambda args: {"ok": True}, side_effecting=True, approval_action="refund"))
     with pytest.raises(PermissionError):
         registry.invoke("orders.refund", {"order_id": "123"})
-    assert registry.invoke("orders.refund", {"order_id": "123"}, approved=True) == {"ok": True}
+    approval = ActionRequest.propose("refund", {"order_id": "123"}).approve("owner")
+    assert registry.invoke("orders.refund", {"order_id": "123"}, approval=approval) == {"ok": True}
 
 
 def test_registry_rejects_unknown_tools():
