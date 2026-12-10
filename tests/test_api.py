@@ -285,6 +285,12 @@ class MemoryTaskQueue:
     def get(self, job_id):
         return self.items.get(job_id)
 
+    def list_failed_for_owner(self, user_id, limit=100):
+        return [
+            item for item in self.items.values()
+            if item.user_id == user_id and item.status == self._status.FAILED
+        ][:limit]
+
     def cancel(self, job_id, user_id):
         item = self.items.get(job_id)
         if item is None or item.user_id != user_id or item.status != self._status.QUEUED:
@@ -344,3 +350,24 @@ def test_jobs_api_cancellation_is_owner_scoped(monkeypatch):
     )
     assert cancelled.status_code == 200
     assert cancelled.json() == {"status": "cancelled"}
+
+
+def test_failed_jobs_api_is_owner_scoped(monkeypatch):
+    secret = "test-signing-secret-at-least-32-bytes"
+    monkeypatch.setenv("AI_COMMERCE_JWT_SECRET", secret)
+    queue = MemoryTaskQueue()
+    client = TestClient(create_app(ConnectorRegistry(), task_queue=queue))
+    owner = make_jwt(secret, "owner-a")
+    other = make_jwt(secret, "owner-b")
+    client.post(
+        "/v1/jobs",
+        headers={"Authorization": f"Bearer {owner}"},
+        json={"task_type": "research.prepare", "payload": {"query": "test"}},
+    )
+    queue.items["job-1"].status = queue._status.FAILED
+
+    own = client.get("/v1/jobs/failed", headers={"Authorization": f"Bearer {owner}"})
+    foreign = client.get("/v1/jobs/failed", headers={"Authorization": f"Bearer {other}"})
+    assert own.status_code == 200
+    assert own.json()["jobs"][0]["job_id"] == "job-1"
+    assert foreign.json() == {"jobs": []}
