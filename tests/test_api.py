@@ -419,3 +419,81 @@ def test_failed_job_retry_is_owner_scoped_and_only_requeues_research(monkeypatch
     assert client.post(
         "/v1/jobs/job-1/retry", headers={"Authorization": f"Bearer {owner}"}
     ).status_code == 404
+
+
+def make_service_jwt(secret, subject, *, issuer="ai-future-os", audience="ai-commerce-os",
+                     scope="commerce:accounts:read", expires=None):
+    def encode(value):
+        raw = json.dumps(value, separators=(",", ":")).encode()
+        return base64.urlsafe_b64encode(raw).rstrip(b"=").decode()
+
+    header = encode({"alg": "HS256", "typ": "JWT"})
+    payload = encode({
+        "sub": subject,
+        "iss": issuer,
+        "aud": audience,
+        "scope": scope,
+        "exp": expires or time.time() + 300,
+    })
+    signing = f"{header}.{payload}".encode()
+    signature = base64.urlsafe_b64encode(
+        hmac.new(secret.encode(), signing, hashlib.sha256).digest()
+    ).rstrip(b"=").decode()
+    return f"{header}.{payload}.{signature}"
+
+
+def test_service_bridge_returns_only_the_authenticated_tenant_accounts(monkeypatch):
+    secret = "service-signing-secret-at-least-32-bytes"
+    monkeypatch.setenv("AI_COMMERCE_SERVICE_JWT_SECRET", secret)
+    monkeypatch.setenv("AI_COMMERCE_SERVICE_JWT_ISSUER", "ai-future-os")
+    monkeypatch.setenv("AI_COMMERCE_SERVICE_JWT_AUDIENCE", "ai-commerce-os")
+    service = StoreAccountService(MemoryAccountRepository())
+    service.create(
+        account_id="tenant-a-account", owner_id="tenant-a", platform="shopify",
+        external_account_id="shop-a",
+    )
+    service.create(
+        account_id="tenant-b-account", owner_id="tenant-b", platform="etsy",
+        external_account_id="shop-b",
+    )
+    client = TestClient(create_app(ConnectorRegistry(), service))
+    token = make_service_jwt(secret, "tenant-a")
+
+    response = client.get(
+        "/v1/integration/accounts",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert response.status_code == 200
+    assert [item["id"] for item in response.json()["accounts"]] == ["tenant-a-account"]
+
+
+def test_service_bridge_rejects_wrong_issuer_audience_or_scope(monkeypatch):
+    secret = "service-signing-secret-at-least-32-bytes"
+    monkeypatch.setenv("AI_COMMERCE_SERVICE_JWT_SECRET", secret)
+    monkeypatch.setenv("AI_COMMERCE_SERVICE_JWT_ISSUER", "ai-future-os")
+    monkeypatch.setenv("AI_COMMERCE_SERVICE_JWT_AUDIENCE", "ai-commerce-os")
+    client = TestClient(create_app(ConnectorRegistry()))
+
+    tokens = [
+        make_service_jwt(secret, "tenant-a", issuer="untrusted"),
+        make_service_jwt(secret, "tenant-a", audience="another-api"),
+        make_service_jwt(secret, "tenant-a", scope="commerce:orders:write"),
+    ]
+    for token in tokens:
+        response = client.get(
+            "/v1/integration/connectors",
+            headers={"Authorization": f"Bearer {token}"},
+        )
+        assert response.status_code == 401
+
+
+def test_service_bridge_fails_closed_when_configuration_is_missing(monkeypatch):
+    monkeypatch.delenv("AI_COMMERCE_SERVICE_JWT_SECRET", raising=False)
+    monkeypatch.delenv("AI_COMMERCE_SERVICE_JWT_ISSUER", raising=False)
+    monkeypatch.delenv("AI_COMMERCE_SERVICE_JWT_AUDIENCE", raising=False)
+    client = TestClient(create_app(ConnectorRegistry()))
+    response = client.get(
+        "/v1/integration/connectors",
+        headers={"Authorization": "Bearer arbitrary"},
+    )
+    assert response.status_code == 503
