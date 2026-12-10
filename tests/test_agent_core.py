@@ -28,7 +28,7 @@ def test_unknown_request_is_not_guessed_into_execution():
 
 def test_registry_blocks_unapproved_side_effects():
     registry = ToolRegistry()
-    registry.register(ToolSpec("orders.refund", lambda args: {"ok": True}, side_effecting=True))
+    registry.register(ToolSpec("orders.refund", lambda args: {"ok": True}, side_effecting=True, approval_action="refund"))
     with pytest.raises(PermissionError):
         registry.invoke("orders.refund", {"order_id": "123"})
     assert registry.invoke("orders.refund", {"order_id": "123"}, approved=True) == {"ok": True}
@@ -64,6 +64,10 @@ def test_runtime_requires_approved_action_record_for_side_effect():
     assert blocked.steps[0].status is StepStatus.FAILED
 
     approval = ActionRequest.propose("refund", {"order_id": "123"}).approve("owner")
+    mismatched = ActionRequest.propose("purchase_inventory", {"order_id": "123"}).approve("owner")
+    rejected = runtime.run(task, approvals={"orders.refund": mismatched})
+    assert rejected.status is TaskStatus.FAILED
+
     allowed = runtime.run(task, approvals={"orders.refund": approval})
     assert allowed.status is TaskStatus.SUCCEEDED
     assert allowed.steps[0].result == {"ok": True}
