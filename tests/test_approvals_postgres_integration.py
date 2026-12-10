@@ -1,3 +1,4 @@
+# ruff: noqa: I001
 """Real PostgreSQL approval lifecycle tests; skipped unless TEST_DATABASE_URL is set."""
 from __future__ import annotations
 
