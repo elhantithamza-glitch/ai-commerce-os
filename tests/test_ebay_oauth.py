@@ -1,9 +1,11 @@
-from urllib.parse import parse_qs, urlparse
 import pytest
+from urllib.parse import parse_qs, urlparse
 
 from app.integrations.ebay.config import EbayConfig
 from app.integrations.ebay.oauth import (
-    build_authorization_url, create_oauth_state, verify_oauth_state,
+    build_authorization_url,
+    create_oauth_state,
+    verify_oauth_state,
 )
 
 SECRET = "local-test-secret-that-is-at-least-32-characters"
