@@ -74,8 +74,11 @@ class HandlerRegistry:
                 not isinstance(approval_id, str) or not approval_id
                 or not isinstance(action_type, str) or not action_type
                 or not isinstance(action_payload, dict)
+                or action_type != handler.name
             ):
-                raise PermissionError("A valid approval reference and action payload are required")
+                raise PermissionError(
+                    "A valid approval reference, matching handler action type, and payload are required"
+                )
             approval = self._approvals.consume(
                 job.user_id, approval_id, action_type, action_payload
             )
