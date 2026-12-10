@@ -44,7 +44,7 @@ class AgentRuntime:
                     approved=tool.side_effecting,
                 )
                 completed.append(replace(step, status=StepStatus.SUCCEEDED, result=result))
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001 - tool failures become durable task failures
                 failed = True
                 completed.append(replace(step, status=StepStatus.FAILED, error=str(exc)))
                 break
