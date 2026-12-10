@@ -36,14 +36,11 @@ class GumroadConnector:
         *,
         transport: Callable[[str, dict[str, str], float], dict[str, Any]] | None = None,
         timeout: float = 15.0,
-        page_size: int = 10,
         max_retries: int = 2,
         retry_base_delay: float = 0.25,
     ) -> None:
         if timeout <= 0:
             raise ValueError("timeout must be positive")
-        if isinstance(page_size, bool) or not isinstance(page_size, int) or not 1 <= page_size <= 100:
-            raise ValueError("page_size must be an integer between 1 and 100")
         if isinstance(max_retries, bool) or not isinstance(max_retries, int) or not 0 <= max_retries <= 5:
             raise ValueError("max_retries must be an integer between 0 and 5")
         if not 0 <= retry_base_delay <= 5:
@@ -51,7 +48,6 @@ class GumroadConnector:
         self.config = config
         self._transport = transport or self._http_transport
         self.timeout = timeout
-        self.page_size = page_size
         self.max_retries = max_retries
         self.retry_base_delay = retry_base_delay
         self.scopes = frozenset(
@@ -77,7 +73,7 @@ class GumroadConnector:
         except HTTPError as exc:
             retry_after = None
             try:
-                retry_after = min(5.0, max(0.0, float(exc.headers.get("Retry-After", "0"))))
+                retry_after = min(60.0, max(0.0, float(exc.headers.get("Retry-After", "0"))))
             except (TypeError, ValueError, AttributeError):
                 pass
             raise GumroadAPIError(
@@ -114,7 +110,7 @@ class GumroadConnector:
                 if delay is None:
                     delay = min(5.0, self.retry_base_delay * (2 ** attempt))
                 time.sleep(delay)
-        if body.get("success") is False:
+        if body.get("success") is not True:
             raise GumroadAPIError("Gumroad rejected the read request")
         return body
 
@@ -137,17 +133,26 @@ class GumroadConnector:
             if isinstance(item, dict) and isinstance(item.get("id"), (str, int))
         ]
 
-    def _list_sales(self, limit: int) -> list[dict[str, Any]]:
+    def _list_sales(
+        self, limit: int, *, after: str | None = None, before: str | None = None,
+        product_id: str | None = None,
+    ) -> list[dict[str, Any]]:
         validate_limit(limit)
         self._require(ReadScope.SALES)
+        params: dict[str, str] = {}
+        for key, value in (("after", after), ("before", before), ("product_id", product_id)):
+            if value is not None:
+                if not isinstance(value, str) or not value.strip():
+                    raise ValueError(f"{key} must be a non-empty string")
+                params[key] = value
         items: list[dict[str, Any]] = []
         page_key: str | None = None
         seen_keys: set[str] = set()
         while len(items) < limit:
-            params = {}
+            request_params = dict(params)
             if page_key:
-                params["page_key"] = page_key
-            body = self._get("sales", params)
+                request_params["page_key"] = page_key
+            body = self._get("sales", request_params)
             page = body.get("sales")
             if not isinstance(page, list):
                 raise GumroadAPIError("Gumroad sales response is missing a sales list")
@@ -174,8 +179,11 @@ class GumroadConnector:
             for item in items if isinstance(item.get("id"), (str, int))
         ]
 
-    def list_sales(self, *, limit: int = 50) -> list[StoreRecord]:
-        items = self._list_sales(limit)
+    def list_sales(
+        self, *, limit: int = 50, after: str | None = None,
+        before: str | None = None, product_id: str | None = None,
+    ) -> list[StoreRecord]:
+        items = self._list_sales(limit, after=after, before=before, product_id=product_id)
         return [
             StoreRecord(self.platform, "sale", str(item["id"]), item)
             for item in items if isinstance(item.get("id"), (str, int))
