@@ -62,7 +62,7 @@ def test_worker_fails_unknown_task_without_running_a_handler():
 
 def test_side_effecting_handlers_are_rejected():
     registry = HandlerRegistry()
-    with pytest.raises(PermissionError, match="Side-effecting handlers are disabled"):
+    with pytest.raises(PermissionError, match="Side-effecting handlers require"):
         registry.register(TaskHandler("publish.listing", lambda job: {}, side_effecting=True))
 
 
