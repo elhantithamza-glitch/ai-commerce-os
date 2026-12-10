@@ -33,14 +33,14 @@
 - `PostgresTaskQueue` uses `FOR UPDATE SKIP LOCKED` for concurrent claims.
 - Includes bounded retries, delayed jobs, expired-lease recovery, lease renewal and lease-token fencing.
 - Migration is `migrations/002_task_queue.sql`.
-- Unit tests and an isolated-schema PostgreSQL integration test cover persistence, claims, lease-expiry recovery, stale-token fencing, completion, and owner-scoped cancellation. CI provisions PostgreSQL 16 for these tests.
+- Unit tests and an isolated-schema PostgreSQL integration test cover persistence, claims, lease-expiry recovery, stale-token fencing, completion, and owner-scoped cancellation, dead-letter visibility and safe retry of failed read-only research jobs. CI provisions PostgreSQL 16 for these tests.
 
 ## Worker runtime (library prototype)
 - Added an explicit task-handler allow-list and a polling worker that consumes the queue.
 - Renews active leases in a heartbeat thread; refuses stale completion after lease renewal fails.
 - Unknown task types fail safely. An explicit `register_approved` path requires a durable approval repository, exact handler/action-type match, owner-bound payload digest, and atomic single-use consumption before a side-effect callback. The runnable process still registers only read-only `research.prepare`.
 - Unit tests cover registered handler execution, unknown task rejection, side-effect handler rejection and empty queues.
-- A runnable single-process worker entry point is available as `python -m app.worker.process` or `ai-commerce-worker`; it opens a PostgreSQL connection pool, handles SIGTERM/SIGINT gracefully, and currently allow-lists only `research.prepare` (validation/acknowledgement only, no external research). It processes one job at a time. The API now exposes owner-scoped enqueue, status and queued-job cancellation for the allow-listed `research.prepare` task. Scheduled sync, health/metrics endpoints, and Railway worker service remain outstanding. A read-only owner-scoped failed-job view (`GET /v1/jobs/failed`) now exposes terminal failures without retrying them. The approval-gated handler path is a library capability, not an enabled live mutation workflow.
+- A runnable single-process worker entry point is available as `python -m app.worker.process` or `ai-commerce-worker`; it opens a PostgreSQL connection pool, handles SIGTERM/SIGINT gracefully, and currently allow-lists only `research.prepare` (validation/acknowledgement only, no external research). It processes one job at a time. The API now exposes owner-scoped enqueue, status and queued-job cancellation for the allow-listed `research.prepare` task. Scheduled sync, health/metrics endpoints, and Railway worker service remain outstanding. An owner-scoped failed-job view (`GET /v1/jobs/failed`) exposes terminal failures. `POST /v1/jobs/{job_id}/retry` can requeue only failed `research.prepare` jobs owned by the caller; it cannot retry other task types. The approval-gated handler path is a library capability, not an enabled live mutation workflow.
 
 ## Not implemented / operational limits
 - No production PostgreSQL instance has been provisioned. PostgreSQL 16 integration tests run in ephemeral CI; production migration execution remains outstanding.
