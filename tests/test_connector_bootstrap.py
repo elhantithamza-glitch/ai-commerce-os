@@ -24,7 +24,7 @@ def test_runtime_registry_marks_shopify_ready_only_with_domain_token_and_read_sc
     registry = build_connector_registry()
 
     assert registry.statuses() == {"shopify": ConnectorStatus.READY}
-    assert registry.get("shopify").scopes == {ReadScope.PRODUCTS}
+    assert registry.get("shopify").scopes == {ReadScope.PRODUCTS, ReadScope.ORDERS, ReadScope.SALES}
     assert registry.get("shopify").platform == "shopify"
 
 
