@@ -69,6 +69,13 @@
 - PostgreSQL account repository and account service exist, but production database provisioning, connection pooling, migrations, and runtime dependency wiring remain outstanding.
 - Account API is not ready for public production exposure until identity-provider integration, rate limiting, audit logging, and deployment security review are complete.
 
+## PostgreSQL runtime wiring (prototype)
+- Added a PostgreSQL connection pool runtime factory and dependency on psycopg 3 with pool support.
+- The account API can use the owner-scoped PostgreSQL repository through the runtime factory.
+- Deployment instructions document migration-before-start and the Uvicorn factory command.
+- The runtime does not auto-run migrations, issue JWTs, connect real commerce stores, or deploy itself to Railway.
+- Railway service creation, database provisioning, secret configuration, and production verification remain pending.
+
 ## Not implemented yet
 - Gumroad OAuth consent/callback orchestration and live-account verification.
 - Production database models and migrations.
