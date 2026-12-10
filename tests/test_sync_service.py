@@ -64,3 +64,15 @@ def test_sync_does_not_expose_raw_connector_error():
     assert results[1].status == "failed"
     assert results[1].error == "RuntimeError"
     assert "secret" not in str(results[1])
+
+
+def test_sync_rejects_records_from_wrong_platform_or_scope():
+    class MalformedConnector(FakeConnector):
+        def list_products(self, *, limit=50):
+            return [StoreRecord("etsy", "order", "foreign-1", {"title": "wrong"})]
+
+    registry = ConnectorRegistry()
+    registry.register(MalformedConnector())
+    results = SyncService(registry, FakeRepository()).sync_account("shopify", "account-1")
+    assert results[0].status == "failed"
+    assert results[0].error == "ValueError"
