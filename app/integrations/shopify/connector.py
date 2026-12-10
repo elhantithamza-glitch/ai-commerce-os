@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import time
 from collections.abc import Callable
 from typing import Any
 from urllib.error import HTTPError, URLError
@@ -31,6 +32,11 @@ ORDERS_QUERY = """query Orders($first: Int!, $after: String) {
 class ShopifyAPIError(RuntimeError):
     """Sanitized Shopify API failure; never includes tokens or response headers."""
 
+    def __init__(self, message: str, *, retryable: bool = False, retry_after: float | None = None):
+        super().__init__(message)
+        self.retryable = retryable
+        self.retry_after = retry_after
+
 
 class ShopifyConnector:
     platform = "shopify"
@@ -42,15 +48,23 @@ class ShopifyConnector:
         transport: Callable[[str, str, dict[str, Any], float], dict[str, Any]] | None = None,
         timeout: float = 15.0,
         page_size: int = 100,
+        max_retries: int = 2,
+        retry_base_delay: float = 0.25,
     ) -> None:
         if timeout <= 0:
             raise ValueError("timeout must be positive")
         if isinstance(page_size, bool) or not isinstance(page_size, int) or not 1 <= page_size <= 100:
             raise ValueError("page_size must be an integer between 1 and 100")
+        if isinstance(max_retries, bool) or not isinstance(max_retries, int) or not 0 <= max_retries <= 5:
+            raise ValueError("max_retries must be an integer between 0 and 5")
+        if retry_base_delay < 0 or retry_base_delay > 5:
+            raise ValueError("retry_base_delay must be between 0 and 5 seconds")
         self.config = config
         self._transport = transport or self._http_transport
         self.timeout = timeout
         self.page_size = page_size
+        self.max_retries = max_retries
+        self.retry_base_delay = retry_base_delay
         self.scopes = frozenset(
             scope for scope, granted in (
                 (ReadScope.PRODUCTS, "read_products" in config.scopes),
@@ -82,9 +96,19 @@ class ShopifyConnector:
             with urlopen(request, timeout=timeout) as response:
                 body = json.loads(response.read().decode("utf-8"))
         except HTTPError as exc:
-            raise ShopifyAPIError(f"Shopify API request failed (HTTP {exc.code})") from None
+            retry_after = None
+            try:
+                retry_after = min(5.0, max(0.0, float(exc.headers.get("Retry-After", "0"))))
+            except (TypeError, ValueError, AttributeError):
+                pass
+            retryable = exc.code == 429 or 500 <= exc.code <= 599
+            raise ShopifyAPIError(
+                f"Shopify API request failed (HTTP {exc.code})",
+                retryable=retryable,
+                retry_after=retry_after,
+            ) from None
         except (URLError, OSError, TimeoutError):
-            raise ShopifyAPIError("Shopify API request failed (network error)") from None
+            raise ShopifyAPIError("Shopify API request failed (network error)", retryable=True) from None
         except (json.JSONDecodeError, UnicodeDecodeError):
             raise ShopifyAPIError("Shopify API returned an invalid JSON response") from None
         if not isinstance(body, dict):
@@ -106,11 +130,20 @@ class ShopifyConnector:
         seen_cursors: set[str] = set()
         while len(records) < limit:
             first = min(self.page_size, limit - len(records))
-            body = self._transport(
-                url, self.config.access_token or "",
-                {"query": query, "variables": {"first": first, "after": cursor}},
-                self.timeout,
-            )
+            payload = {"query": query, "variables": {"first": first, "after": cursor}}
+            for attempt in range(self.max_retries + 1):
+                try:
+                    body = self._transport(
+                        url, self.config.access_token or "", payload, self.timeout
+                    )
+                    break
+                except ShopifyAPIError as exc:
+                    if not exc.retryable or attempt >= self.max_retries:
+                        raise
+                    delay = exc.retry_after
+                    if delay is None:
+                        delay = min(5.0, self.retry_base_delay * (2 ** attempt))
+                    time.sleep(delay)
             if body.get("errors"):
                 raise ShopifyAPIError("Shopify GraphQL query returned errors")
             data = body.get("data")
