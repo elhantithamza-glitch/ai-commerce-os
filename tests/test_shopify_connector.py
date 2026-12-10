@@ -1,7 +1,8 @@
-from app.connectors.types import ConnectorStatus, ReadScope
+import pytest
+
+from app.connectors.types import ConnectorStatus
 from app.integrations.shopify import ShopifyConfig, ShopifyConnector
 from app.integrations.shopify.connector import ShopifyAPIError
-import pytest
 
 
 TOKEN = "test-token-not-a-real-secret"
