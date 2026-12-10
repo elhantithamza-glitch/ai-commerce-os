@@ -1,6 +1,6 @@
 """FastAPI application factory; persistence and identity are injected by deployment."""
 
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import uuid4
 
 from fastapi import Depends, FastAPI, HTTPException
@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 from app.api.auth import get_current_owner, require_api_token
 from app.approvals.postgres import PostgresApprovalRepository
 from app.connectors.registry import ConnectorRegistry
+from app.queue.postgres import PostgresTaskQueue
 from app.services.accounts import StoreAccountService
 
 
@@ -31,10 +32,16 @@ class ApprovalDecisionRequest(BaseModel):
     approve: bool
 
 
+class CreateJobRequest(BaseModel):
+    task_type: Literal["research.prepare"]
+    payload: dict = Field(default_factory=dict)
+
+
 def create_app(
     registry: ConnectorRegistry,
     account_service: StoreAccountService | None = None,
     approval_repository: PostgresApprovalRepository | None = None,
+    task_queue: PostgresTaskQueue | None = None,
 ) -> FastAPI:
     api = FastAPI(
         title="AI Commerce OS API",
@@ -123,6 +130,57 @@ def create_app(
             raise HTTPException(status_code=404, detail="Account not found")
         return {"status": "updated"}
 
+
+    def jobs() -> PostgresTaskQueue:
+        if task_queue is None:
+            raise HTTPException(status_code=503, detail="Task queue is not configured")
+        return task_queue
+
+    def job_view(item) -> dict:
+        return {
+            "job_id": item.job_id,
+            "task_type": item.task_type,
+            "status": item.status.value,
+            "attempts": item.attempts,
+            "max_attempts": item.max_attempts,
+            "created_at": item.created_at,
+            "updated_at": item.updated_at,
+            "result": item.result,
+            "last_error": item.last_error,
+        }
+
+    @api.post("/v1/jobs", status_code=202, tags=["jobs"])
+    def enqueue_job(
+        payload: CreateJobRequest,
+        owner_id: Annotated[str, Depends(get_current_owner)],
+        queue: Annotated[PostgresTaskQueue, Depends(jobs)],
+    ) -> dict:
+        try:
+            item = queue.enqueue(owner_id, payload.task_type, payload.payload)
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from None
+        return job_view(item)
+
+    @api.get("/v1/jobs/{job_id}", tags=["jobs"])
+    def get_job(
+        job_id: str,
+        owner_id: Annotated[str, Depends(get_current_owner)],
+        queue: Annotated[PostgresTaskQueue, Depends(jobs)],
+    ) -> dict:
+        item = queue.get(job_id)
+        if item is None or item.user_id != owner_id:
+            raise HTTPException(status_code=404, detail="Job not found")
+        return job_view(item)
+
+    @api.post("/v1/jobs/{job_id}/cancel", tags=["jobs"])
+    def cancel_job(
+        job_id: str,
+        owner_id: Annotated[str, Depends(get_current_owner)],
+        queue: Annotated[PostgresTaskQueue, Depends(jobs)],
+    ) -> dict[str, str]:
+        if not queue.cancel(job_id, owner_id):
+            raise HTTPException(status_code=404, detail="Queued job not found")
+        return {"status": "cancelled"}
 
     def approvals() -> PostgresApprovalRepository:
         if approval_repository is None:
