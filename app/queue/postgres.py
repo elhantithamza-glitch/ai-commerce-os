@@ -7,6 +7,8 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import uuid4
 
+from psycopg.rows import dict_row
+
 from app.queue.store import JobRecord, JobStatus
 
 
@@ -69,7 +71,7 @@ class PostgresTaskQueue:
             VALUES (%s, %s, %s, %s::jsonb, 'queued', 0, %s, %s, %s, %s)
             RETURNING *
         """
-        with self._connection_factory() as connection, connection.cursor() as cursor:
+        with self._connection_factory() as connection, connection.cursor(row_factory=dict_row) as cursor:
             cursor.execute(query, (
                 job_id, user_id, task_type, json.dumps(payload), max_attempts,
                 now + delay, now, now,
