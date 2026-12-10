@@ -26,7 +26,7 @@ def validate_shop_domain(shop: str) -> bool:
     host = parsed.hostname or ""
     return (
         parsed.scheme == "https" and host == shop and host.endswith(".myshopify.com")
-        and len(host) <= 253 and host.count(".") == 1
+        and len(host) <= 253 and host.count(".") == 2
         and all(part and part.replace("-", "").isalnum() for part in host.split("."))
     )
 
