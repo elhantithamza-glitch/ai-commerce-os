@@ -14,13 +14,14 @@
 - SIGTERM and SIGINT request graceful shutdown after the current task; the connection pool closes on exit.
 - The current allow-list includes only `research.prepare`. It validates a query and records that the request is prepared; it does not perform external research or call an AI model.
 - The worker has an approval-gated registration path for future side-effecting handlers, but its runnable process still enables only `research.prepare`; no store mutations are enabled.
-- This is a single-process, single-job-at-a-time worker. Concurrency scaling, health/metrics endpoints, and dead-letter handling remain outstanding.
+- This is a single-process, single-job-at-a-time worker. Concurrency scaling and health/metrics endpoints remain outstanding. Terminal failed jobs are exposed through an owner-scoped dead-letter view.
 - Do not put access tokens, payment details, or other secrets in job payloads.
 
 ## Task API
 - `POST /v1/jobs` enqueues only `research.prepare` and returns HTTP 202.
 - `GET /v1/jobs/{job_id}` returns status only to the owning JWT subject.
 - `POST /v1/jobs/{job_id}/cancel` cancels only queued jobs owned by the caller.
+- `GET /v1/jobs/failed?limit=100` lists terminal failed jobs for the authenticated owner; it does not retry or mutate them.
 - The API runtime and worker share the same PostgreSQL queue. The task is validation/acknowledgement only; it does not run external research.
 
 ## Approval engine
