@@ -36,3 +36,4 @@ def test_runtime_registry_reports_only_the_granted_read_scopes(monkeypatch):
     registry = build_connector_registry()
 
     assert registry.statuses() == {"shopify": ConnectorStatus.READY}
+    assert registry.get("shopify").scopes == {ReadScope.PRODUCTS}
