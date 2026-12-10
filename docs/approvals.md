@@ -14,11 +14,10 @@ Approval records are persisted in PostgreSQL and are scoped to the authenticated
 - `GET /v1/approvals`: list the authenticated owner's records.
 - `GET /v1/approvals/{action_id}`: fetch one owner's record; foreign records return 404.
 - `POST /v1/approvals/{action_id}/decision`: body `{"approve": true}` or `false`.
-- `GET /v1/approval-events?limit=100`: owner-scoped audit history (maximum 200 entries). Events record proposal, approval/rejection, and executor consumption.
 
 All endpoints require a verified HS256 JWT. Owner identity comes only from the token subject. The API does not execute an approved action.
 
 ## Execution safety and limitations
-The repository exposes an atomic single-use `consume` operation for a future executor. The current worker still rejects side-effecting handlers and does not consume approvals or execute store mutations. This is intentional: approval persistence alone is not sufficient to authorize execution until an executor can atomically validate and consume the exact action immediately before the side effect.
+The worker registry now has an explicit `register_approved` path. It requires a durable approval repository, consumes a matching approval for the job owner/action/payload before invoking the side-effect callback, and refuses execution if the approval is missing or mismatched. Consumption happens before the external effect, so this is at-most-once authorization: a crash after consumption may require a fresh approval. It is not a distributed transaction with the external platform. The production worker process still registers only the read-only `research.prepare` handler; no store mutation handlers are enabled.
 
-Apply `migrations/004_approval_events.sql` after migrations 001–003. Proposal, approval/rejection, and executor-consumption events are inserted in the same database transaction as the corresponding state change. The API exposes only the authenticated owner's event history. The table is append-only by application convention; database-level privilege enforcement and external tamper-evident log shipping are not yet configured. Migrations are not run automatically.
+Apply `migrations/003_action_approvals.sql` after migrations 001 and 002. The migration is not run automatically. Repository and worker tests use fake connections/repositories. A real PostgreSQL integration test and live deployment are not yet available.
