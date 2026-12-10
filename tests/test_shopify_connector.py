@@ -30,7 +30,7 @@ def test_products_query_maps_normalized_store_records():
     assert records[0].record_type == "product"
     assert records[0].external_id == "gid://shopify/Product/1"
     assert records[0].data["title"] == "Mug"
-    assert seen["url"] == "https://demo-store.myshopify.com/admin/api/2026-07/graphql.json"
+    assert seen["url"] == "https://demo-store.myshopify.com/admin/api/2026-10/graphql.json"
     assert seen["token"] == TOKEN
     assert seen["payload"]["variables"] == {"first": 7}
 
