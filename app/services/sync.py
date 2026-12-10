@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Protocol
+from typing import ClassVar, Protocol
 
 from app.connectors.registry import ConnectorRegistry
 from app.connectors.types import StoreRecord, validate_limit
@@ -27,7 +27,7 @@ class SyncRepository(Protocol):
 class SyncService:
     """Fetch and persist read-only products, orders, and sales for one account."""
 
-    _READERS = {
+    _READERS: ClassVar[dict[str, str]] = {
         "products": "list_products",
         "orders": "list_orders",
         "sales": "list_sales",
@@ -60,7 +60,7 @@ class SyncService:
                 results.append(
                     SyncResult(connector.platform, record_type, len(records), stored, "succeeded")
                 )
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001 - isolate each store read failure
                 # Do not leak exception strings: HTTP clients may contain secrets or URLs.
                 results.append(
                     SyncResult(connector.platform, record_type, 0, 0, "failed",
