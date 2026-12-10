@@ -17,6 +17,13 @@
 - Not yet implemented: HTTP install/callback routes, server-side one-time state/session storage, automatic refresh scheduler, production secret management, distributed token storage, webhooks, and live-store verification.
 - No live Shopify store is connected.
 
+## Etsy integration (prototype)
+- Read-only Open API v3 adapter for shop listings, receipts/orders, and derived sales summaries.
+- Uses API key plus OAuth bearer token headers; products require listings_r and orders/sales require transactions_r.
+- Offset pagination and bounded retries for transient network, HTTP 429, and HTTP 5xx failures.
+- Not yet implemented: OAuth PKCE/callback/session handling, encrypted Etsy token persistence, automatic refresh scheduler, webhooks, and live-account verification.
+- No live Etsy account is connected.
+
 ## Not implemented yet
 - eBay OAuth routes and callback.
 - Encrypted token persistence and refresh handling.
