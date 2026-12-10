@@ -6,8 +6,8 @@ import re
 from pathlib import Path
 from uuid import uuid4
 
-import psycopg
 import pytest
+import psycopg
 
 from app.approvals.postgres import PostgresApprovalRepository
 
