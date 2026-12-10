@@ -9,7 +9,7 @@ TOKEN = "test-token-not-a-real-secret"
 
 
 def config(scopes=frozenset({"read_products", "read_orders"})):
-    return ShopifyConfig("demo-store.myshopify.com", TOKEN, "2026-07", scopes)
+    return ShopifyConfig("demo-store.myshopify.com", TOKEN, "2026-10", scopes)
 
 
 def test_status_requires_domain_token_and_read_scope():
