@@ -31,20 +31,61 @@ class TaskHandler:
     side_effecting: bool = False
 
 
-class HandlerRegistry:
-    """Explicit allow-list. Side-effecting handlers remain disabled until approval wiring exists."""
+class ApprovalProtocol(Protocol):
+    def consume(
+        self, owner_id: str, action_id: str, action_type: str, payload: dict[str, Any]
+    ) -> dict[str, Any] | None: ...
 
-    def __init__(self) -> None:
+
+class HandlerRegistry:
+    """Explicit allow-list with a separate approval-gated registration path."""
+
+    def __init__(self, approvals: ApprovalProtocol | None = None) -> None:
         self._handlers: dict[str, TaskHandler] = {}
+        self._approvals = approvals
 
     def register(self, handler: TaskHandler) -> None:
         if not handler.name.strip() or handler.name in self._handlers:
             raise ValueError("Handler name must be non-empty and unique")
         if handler.side_effecting:
             raise PermissionError(
-                "Side-effecting handlers are disabled until durable approval integration exists"
+                "Side-effecting handlers require register_approved and durable approvals"
             )
         self._handlers[handler.name] = handler
+
+    def register_approved(self, handler: TaskHandler) -> None:
+        """Consume a matching owner approval immediately before invoking an effect.
+
+        This is at-most-once authorization, not a distributed transaction with the
+        external platform. A crash after consumption requires a fresh approval.
+        """
+        if not handler.name.strip() or handler.name in self._handlers:
+            raise ValueError("Handler name must be non-empty and unique")
+        if not handler.side_effecting:
+            raise ValueError("register_approved is only for side-effecting handlers")
+        if self._approvals is None:
+            raise PermissionError("Durable approval repository is required")
+
+        def approved_callback(job: JobRecord) -> dict[str, Any]:
+            approval_id = job.payload.get("approval_id")
+            action_type = job.payload.get("action_type")
+            action_payload = job.payload.get("action_payload")
+            if (
+                not isinstance(approval_id, str) or not approval_id
+                or not isinstance(action_type, str) or not action_type
+                or not isinstance(action_payload, dict)
+            ):
+                raise PermissionError("A valid approval reference and action payload are required")
+            approval = self._approvals.consume(
+                job.user_id, approval_id, action_type, action_payload
+            )
+            if approval is None:
+                raise PermissionError("No matching, approved, unexpired approval is available")
+            return handler.callback(job)
+
+        self._handlers[handler.name] = TaskHandler(
+            handler.name, approved_callback, side_effecting=True
+        )
 
     def get(self, name: str) -> TaskHandler:
         try:
