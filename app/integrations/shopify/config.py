@@ -17,7 +17,7 @@ class ShopifyConfig:
     scopes: frozenset[str] = frozenset()
 
     @classmethod
-    def from_env(cls) -> "ShopifyConfig":
+    def from_env(cls) -> ShopifyConfig:
         domain = (os.getenv("SHOPIFY_SHOP_DOMAIN") or "").strip().lower() or None
         token = os.getenv("SHOPIFY_ACCESS_TOKEN") or None
         scopes = frozenset(s for s in (os.getenv("SHOPIFY_SCOPES") or "").split() if s)
