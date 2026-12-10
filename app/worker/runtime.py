@@ -109,7 +109,6 @@ class Worker:
                 return True
             self.queue.complete(job.job_id, job.lease_token, result)
         except PermissionError:
-            # A lost lease must never be converted into a retry using a stale token.
             if not lease_lost.is_set():
                 self._fail(job, "PermissionError")
         except Exception as exc:
