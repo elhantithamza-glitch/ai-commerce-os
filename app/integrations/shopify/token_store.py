@@ -8,6 +8,8 @@ from typing import Any
 
 from cryptography.fernet import Fernet, InvalidToken
 
+from app.integrations.shopify.oauth import validate_shop_domain
+
 _REQUIRED_FIELDS = {
     "access_token", "expires_in", "refresh_token", "refresh_token_expires_in", "scope",
 }
@@ -50,7 +52,7 @@ class EncryptedShopifyTokenStore:
             raise ShopifyTokenStoreError("Could not initialize Shopify token storage") from None
 
     def save(self, shop_domain: str, token_bundle: dict[str, Any]) -> None:
-        if not shop_domain or not isinstance(token_bundle, dict) or not _REQUIRED_FIELDS.issubset(token_bundle):
+        if not validate_shop_domain(shop_domain) or not isinstance(token_bundle, dict) or not _REQUIRED_FIELDS.issubset(token_bundle):
             raise ValueError("Shop domain and complete expiring token bundle are required")
         if any(not isinstance(token_bundle[field], str) or not token_bundle[field] for field in ("access_token", "refresh_token", "scope")):
             raise ValueError("Token values and granted scopes must be non-empty strings")
