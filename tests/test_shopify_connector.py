@@ -93,3 +93,33 @@ def test_pagination_rejects_repeated_or_missing_cursor():
     connector = ShopifyConnector(config(), transport=transport, page_size=1)
     with pytest.raises(ShopifyAPIError, match="cursor"):
         connector.list_products(limit=3)
+
+
+def test_transient_shopify_failures_retry_with_bounded_attempts():
+    calls = []
+
+    def transport(url, token, payload, timeout):
+        calls.append(payload)
+        if len(calls) < 3:
+            raise ShopifyAPIError("temporary throttling", retryable=True)
+        return {"data": {"products": {"edges": [{"node": {"id": "p-recovered"}}]}}}
+
+    connector = ShopifyConnector(
+        config(), transport=transport, max_retries=2, retry_base_delay=0
+    )
+    records = connector.list_products(limit=1)
+    assert [record.external_id for record in records] == ["p-recovered"]
+    assert len(calls) == 3
+
+
+def test_permanent_shopify_failures_are_not_retried():
+    calls = []
+
+    def transport(*args):
+        calls.append(1)
+        raise ShopifyAPIError("permission denied", retryable=False)
+
+    connector = ShopifyConnector(config(), transport=transport, max_retries=4, retry_base_delay=0)
+    with pytest.raises(ShopifyAPIError, match="permission denied"):
+        connector.list_products(limit=1)
+    assert len(calls) == 1
