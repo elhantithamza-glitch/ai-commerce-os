@@ -1,6 +1,7 @@
 """Shopify read-only Admin API integration and OAuth support."""
 from app.integrations.shopify.config import ShopifyConfig
 from app.integrations.shopify.connector import ShopifyConnector
+from app.integrations.shopify.lifecycle import ShopifyTokenLifecycle
 from app.integrations.shopify.oauth import (
     ShopifyOAuthError,
     ShopifyTokenClient,
@@ -16,6 +17,7 @@ __all__ = [
     "ShopifyConnector",
     "ShopifyOAuthError",
     "ShopifyTokenClient",
+    "ShopifyTokenLifecycle",
     "build_authorization_url",
     "ShopifyTokenStoreError",
     "new_oauth_state",
