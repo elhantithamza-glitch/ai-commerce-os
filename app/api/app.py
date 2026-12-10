@@ -76,7 +76,7 @@ def create_app(
     def create_account(
         payload: CreateAccountRequest,
         owner_id: Annotated[str, Depends(get_current_owner)],
-        service: StoreAccountService = Depends(accounts),
+        service: Annotated[StoreAccountService, Depends(accounts)],
     ) -> dict[str, str | None]:
         try:
             item = service.create(
