@@ -9,7 +9,7 @@
 
 ## Current scope
 
-The platform-neutral adapter contract and explicit registry expose product, order, and sales reads only. There are deliberately no publish, edit, purchase, refund, payout, or delete methods. Shopify, Etsy, and Gumroad have read-only provider adapters. eBay's OAuth lifecycle is now prototyped; marketplace data adapter remains the next eBay task.
+The platform-neutral adapter contract and explicit registry expose product, order, and sales reads only. There are deliberately no publish, edit, purchase, refund, payout, or delete methods. Shopify, Etsy, and Gumroad have read-only provider adapters. eBay now has read-only Inventory/Fulfillment API reads plus an encrypted OAuth token lifecycle prototype.
 
 ## Safety rules
 
@@ -33,3 +33,6 @@ A read-only API v2 adapter now reads the authenticated seller's products (view_p
 ## eBay (OAuth foundation)
 
 The eBay adapter foundation now validates only the approved read-only Inventory and Fulfillment scopes, creates environment-specific authorization URLs, verifies signed/expiring state and callback state, exchanges authorization codes, refreshes user tokens, and stores token bundles in an encrypted local SQLite vault. No inventory or order endpoints are wired yet, no live eBay account is connected, and production callback/session routes and refresh scheduling remain outstanding. See the official [eBay OAuth authorization guidance](https://developer.ebay.com/develop/guides/sell/authorization) and [OAuth credentials guide](https://developer.ebay.com/api-docs/static/oauth-credentials.html).
+
+
+The eBay adapter reads seller inventory SKUs and Fulfillment orders, derives sales records from orders, enforces separate Inventory/Fulfillment read-only scopes, and uses bounded retries and pagination. OAuth authorization-code and refresh flows use Basic client authentication; token bundles are stored in an encrypted local SQLite vault. The OAuth state helper signs and expires state values; production must additionally persist one-time state in the host session and consume it on callback. No listing creation, offer publishing, order updates, cancellations, or refunds are exposed.
