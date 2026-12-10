@@ -4,7 +4,8 @@ from types import SimpleNamespace
 import pytest
 
 from app.queue.store import JobStatus
-from app.worker import HandlerRegistry, TaskHandler, Worker
+from app.worker.process import build_handlers, create_worker, prepare_research
+from app.worker.runtime import HandlerRegistry, TaskHandler, Worker
 
 
 class FakeQueue:
@@ -30,12 +31,12 @@ class FakeQueue:
         return SimpleNamespace(status=JobStatus.FAILED)
 
 
-def make_job(task_type="research.prepare", lease_token="lease-1"):
+def make_job(task_type="research.prepare", payload=None, lease_token="lease-1"):
     return SimpleNamespace(
         job_id="job-1",
         user_id="owner-1",
         task_type=task_type,
-        payload={"query": "market"},
+        payload=payload if payload is not None else {"query": "market"},
         lease_token=lease_token,
     )
 
@@ -67,11 +68,36 @@ def test_side_effecting_handlers_are_rejected():
 
 def test_worker_does_not_claim_when_queue_is_empty():
     queue = FakeQueue()
-    registry = HandlerRegistry()
-    assert Worker(queue, registry).run_once() is False
+    assert Worker(queue, HandlerRegistry()).run_once() is False
     assert queue.completed == []
 
 
 def test_worker_rejects_short_lease():
     with pytest.raises(ValueError, match="at least three seconds"):
         Worker(FakeQueue(), HandlerRegistry(), lease=timedelta(seconds=2))
+
+
+def test_research_handler_only_prepares_and_does_not_claim_external_research():
+    result = prepare_research(make_job(payload={"query": "market research"}))
+    assert result["status"] == "prepared"
+    assert "no external research" in result["note"]
+
+
+def test_research_handler_rejects_missing_query():
+    with pytest.raises(ValueError, match="research query is required"):
+        prepare_research(make_job(payload={}))
+
+
+def test_build_handlers_registers_only_safe_research_handler():
+    assert build_handlers().get("research.prepare").side_effecting is False
+
+
+def test_create_worker_requires_database_url(monkeypatch):
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    with pytest.raises(RuntimeError, match="DATABASE_URL is required"):
+        create_worker()
+
+
+def test_create_worker_rejects_invalid_lease_before_pool_creation():
+    with pytest.raises(ValueError, match="at least 3"):
+        create_worker("postgresql://unused", lease_seconds=2)
