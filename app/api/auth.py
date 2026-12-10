@@ -26,7 +26,12 @@ def require_api_token(authorization: Annotated[str | None, Header()] = None) -> 
 
 
 def _b64url_decode(value: str) -> bytes:
-    return base64.urlsafe_b64decode(value + "=" * (-len(value) % 4))
+    decoded = base64.urlsafe_b64decode(value + "=" * (-len(value) % 4))
+    # Reject non-canonical encodings: alternate final characters can decode
+    # to identical bytes when unused base64 padding bits are not zero.
+    if base64.urlsafe_b64encode(decoded).rstrip(b"=").decode("ascii") != value:
+        raise ValueError("non-canonical base64url encoding")
+    return decoded
 
 
 def _verified_hs256_claims(token: str, secret: str) -> dict[str, Any]:
