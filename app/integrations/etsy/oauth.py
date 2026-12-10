@@ -124,6 +124,9 @@ class EtsyTokenClient:
             or not isinstance(result.get("scope"), str)
         ):
             raise EtsyOAuthError("Etsy token response is missing required token fields")
+        granted_scopes = set(result["scope"].split())
+        if not granted_scopes or not granted_scopes.issubset(_ALLOWED_READ_SCOPES):
+            raise EtsyOAuthError("Etsy granted scopes exceed the approved read-only permissions")
         return result
 
     def exchange_code(
