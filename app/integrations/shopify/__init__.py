@@ -18,8 +18,8 @@ __all__ = [
     "ShopifyOAuthError",
     "ShopifyTokenClient",
     "ShopifyTokenLifecycle",
-    "build_authorization_url",
     "ShopifyTokenStoreError",
+    "build_authorization_url",
     "new_oauth_state",
     "verify_oauth_callback",
 ]
