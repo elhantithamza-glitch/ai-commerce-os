@@ -1,4 +1,5 @@
 """Encrypted local token vault prototype for Etsy OAuth credentials."""
+
 from __future__ import annotations
 
 import json
