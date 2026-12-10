@@ -26,7 +26,11 @@ class FakeCursor:
                 "status": "proposed",
             }
         elif "SET status = %s" in query:
-            self.row = {"action_id": params[2]} if self.connection.decide_ok else None
+            self.row = (
+                {"action_id": params[2], "action_type": "store.publish",
+                 "payload_sha256": "a" * 64}
+                if self.connection.decide_ok else None
+            )
         elif "SET status = 'consumed'" in query:
             self.row = (
                 {"action_id": params[0], "owner_id": params[1],
@@ -81,7 +85,7 @@ def test_propose_persists_owner_type_payload_hash_and_expiry():
     repo = PostgresApprovalRepository(lambda: conn)
     record = repo.propose("owner-1", "store.publish", {"listing_id": "L1"})
     assert record["status"] == "proposed"
-    query, params = conn.calls[-1]
+    query, params = next(call for call in conn.calls if "INSERT INTO action_approvals" in call[0])
     assert "INSERT INTO action_approvals" in query
     assert params[1:3] == ("owner-1", "store.publish")
     assert params[4] == payload_digest({"listing_id": "L1"})
@@ -91,7 +95,7 @@ def test_decide_is_owner_scoped_and_only_pending():
     conn = FakeConnection()
     repo = PostgresApprovalRepository(lambda: conn)
     assert repo.decide("owner-1", "action-1", approve=True)
-    query, params = conn.calls[-1]
+    query, params = next(call for call in conn.calls if "UPDATE action_approvals" in call[0])
     assert "owner_id = %s" in query and "status = 'proposed'" in query
     assert params == ("approved", "owner-1", "action-1", "owner-1")
     conn.decide_ok = False
@@ -103,7 +107,7 @@ def test_consume_binds_owner_type_and_exact_payload_and_is_single_use():
     repo = PostgresApprovalRepository(lambda: conn)
     consumed = repo.consume("owner-1", "action-1", "store.publish", {"listing_id": "L1"})
     assert consumed["status"] == "consumed"
-    query, params = conn.calls[-1]
+    query, params = next(call for call in conn.calls if "SET status = 'consumed'" in call[0])
     assert "status = 'approved'" in query and "expires_at > NOW()" in query
     assert params == (
         "action-1", "owner-1", "store.publish",
