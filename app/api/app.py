@@ -7,6 +7,7 @@ from fastapi import Depends, FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
 from app.api.auth import get_current_owner, require_api_token
+from app.approvals.postgres import PostgresApprovalRepository
 from app.connectors.registry import ConnectorRegistry
 from app.services.accounts import StoreAccountService
 
@@ -21,9 +22,19 @@ class AccountStatusRequest(BaseModel):
     status: str = Field(min_length=1, max_length=32)
 
 
+class ProposeApprovalRequest(BaseModel):
+    action_type: str = Field(min_length=1, max_length=128)
+    payload: dict = Field(default_factory=dict)
+
+
+class ApprovalDecisionRequest(BaseModel):
+    approve: bool
+
+
 def create_app(
     registry: ConnectorRegistry,
     account_service: StoreAccountService | None = None,
+    approval_repository: PostgresApprovalRepository | None = None,
 ) -> FastAPI:
     api = FastAPI(
         title="AI Commerce OS API",
@@ -111,5 +122,52 @@ def create_app(
         if not updated:
             raise HTTPException(status_code=404, detail="Account not found")
         return {"status": "updated"}
+
+
+    def approvals() -> PostgresApprovalRepository:
+        if approval_repository is None:
+            raise HTTPException(status_code=503, detail="Approval storage is not configured")
+        return approval_repository
+
+    @api.get("/v1/approvals", tags=["approvals"])
+    def list_approvals(
+        owner_id: Annotated[str, Depends(get_current_owner)],
+        repository: Annotated[PostgresApprovalRepository, Depends(approvals)],
+    ) -> dict[str, list[dict]]:
+        return {"approvals": repository.list_for_owner(owner_id)}
+
+    @api.post("/v1/approvals", status_code=201, tags=["approvals"])
+    def propose_approval(
+        payload: ProposeApprovalRequest,
+        owner_id: Annotated[str, Depends(get_current_owner)],
+        repository: Annotated[PostgresApprovalRepository, Depends(approvals)],
+    ) -> dict:
+        try:
+            return repository.propose(owner_id, payload.action_type, payload.payload)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from None
+
+    @api.post("/v1/approvals/{action_id}/decision", tags=["approvals"])
+    def decide_approval(
+        action_id: str,
+        payload: ApprovalDecisionRequest,
+        owner_id: Annotated[str, Depends(get_current_owner)],
+        repository: Annotated[PostgresApprovalRepository, Depends(approvals)],
+    ) -> dict[str, str]:
+        changed = repository.decide(owner_id, action_id, approve=payload.approve)
+        if not changed:
+            raise HTTPException(status_code=404, detail="Pending approval not found")
+        return {"status": "approved" if payload.approve else "rejected"}
+
+    @api.get("/v1/approvals/{action_id}", tags=["approvals"])
+    def get_approval(
+        action_id: str,
+        owner_id: Annotated[str, Depends(get_current_owner)],
+        repository: Annotated[PostgresApprovalRepository, Depends(approvals)],
+    ) -> dict:
+        record = repository.get(owner_id, action_id)
+        if record is None:
+            raise HTTPException(status_code=404, detail="Approval not found")
+        return record
 
     return api
