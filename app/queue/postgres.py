@@ -214,6 +214,23 @@ class PostgresTaskQueue:
             raise PermissionError("Job is not running under this active lease")
         return self._record(row)
 
+    def list_failed_for_owner(self, user_id: str, *, limit: int = 100) -> list[JobRecord]:
+        """List terminal failed jobs for an owner (dead-letter view)."""
+        if not user_id.strip():
+            raise ValueError("user_id must be non-empty")
+        if not 1 <= limit <= 200:
+            raise ValueError("limit must be between 1 and 200")
+        with self._connection_factory() as connection, connection.cursor(row_factory=dict_row) as cursor:
+            cursor.execute(
+                """SELECT * FROM jobs
+                   WHERE user_id = %s AND status = 'failed'
+                   ORDER BY updated_at DESC, created_at DESC
+                   LIMIT %s""",
+                (user_id, limit),
+            )
+            rows = cursor.fetchall()
+        return [self._record(row) for row in rows]
+
     def cancel(self, job_id: str, user_id: str) -> bool:
         with self._connection_factory() as connection, connection.cursor(row_factory=dict_row) as cursor:
             cursor.execute(
