@@ -102,6 +102,22 @@ class PostgresApprovalRepository:
             )
             return [dict(row) for row in cur.fetchall()]
 
+    def events_for_owner(
+        self, owner_id: str, *, limit: int = 100,
+    ) -> list[dict[str, Any]]:
+        """Return an owner-scoped, newest-first audit history."""
+        if not 1 <= limit <= 200:
+            raise ValueError("limit must be between 1 and 200")
+        with self._connection_factory() as conn, conn.cursor(row_factory=dict_row) as cur:
+            cur.execute(
+                """SELECT event_id, action_id, event_type, actor_id, action_type,
+                          payload_sha256, occurred_at
+                   FROM approval_events WHERE owner_id = %s
+                   ORDER BY occurred_at DESC, event_id DESC LIMIT %s""",
+                (owner_id, limit),
+            )
+            return [dict(row) for row in cur.fetchall()]
+
     def decide(
         self, owner_id: str, action_id: str, *, approve: bool,
     ) -> bool:
