@@ -1,4 +1,7 @@
-"""Real PostgreSQL task-queue tests; skipped unless TEST_DATABASE_URL is set."""
+"""Real PostgreSQL task-queue tests; skipped unless TEST_DATABASE_URL is set.
+
+The test uses an isolated schema in a disposable CI database.
+"""
 from __future__ import annotations
 
 import os
