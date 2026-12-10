@@ -1,23 +1,24 @@
 # Task Queue — Phase 2
 
-## Implemented
+## SQLite development queue
 
-- Durable SQLite job records with user ID, task type, JSON payload, status, attempts, timestamps and errors.
+- Durable local job records with user ID, task type, JSON payload, status, attempts, timestamps, and errors.
 - Atomic worker claims using SQLite write transactions.
 - Lease tokens fence off stale workers after a lease expires and a job is reclaimed.
-- Bounded retry attempts and configurable retry delays.
-- Delayed jobs and owner-scoped cancellation of queued jobs.
-- Terminal success, failure, and cancelled states.
+- Bounded retry attempts, configurable retry delays, delayed jobs, and owner-scoped queued cancellation.
+
+## PostgreSQL multi-worker queue (prototype)
+
+- PostgreSQL adapter in `app/queue/postgres.py`, using `FOR UPDATE SKIP LOCKED` for concurrent workers.
+- Expired leases can be reclaimed; exhausted jobs are marked failed.
+- Lease renewal, bounded retry handling, and active-lease checks on completion/failure are implemented.
+- Apply `migrations/002_task_queue.sql` after `001_initial.sql`.
+- Focused unit tests cover claim query shape and input guards.
 
 ## Safety and operational boundaries
 
-The queue does not itself execute commerce actions. It stores and leases work for a worker;
-workers must still use the allow-listed tool registry and explicit approval records for
-side-effecting operations. Queue payloads must not contain credentials or payment secrets.
+The queue does not itself execute commerce actions. Workers must still use the allow-listed tool registry and explicit approval records for side-effecting operations. Queue payloads must not contain credentials or payment secrets.
 
-## Limitations / next integration
+## Remaining production work
 
-This is a SQLite prototype, not a distributed production queue. Before multi-worker
-production use, move persistence to PostgreSQL with transactional row locking, add
-heartbeat/lease renewal, structured audit events, metrics, per-user quotas, and dead-letter
-inspection. A worker process and scheduler are not yet connected to Railway or n8n.
+The PostgreSQL adapter is not wired into the runtime or a worker process. Real-PostgreSQL integration tests, worker heartbeat/shutdown handling, structured audit events, metrics, per-user quotas, dead-letter inspection, retention/cleanup, and alerting remain outstanding. No Railway or n8n worker is deployed.
