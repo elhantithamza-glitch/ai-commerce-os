@@ -1,5 +1,4 @@
 """Read-only Gumroad API v2 connector."""
-# ruff: noqa: I001
 from __future__ import annotations
 
 import json
