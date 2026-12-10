@@ -1,6 +1,6 @@
 """Explicit approval primitives for sensitive commerce operations."""
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from enum import StrEnum
 from uuid import uuid4
 
@@ -43,7 +43,7 @@ class ActionRequest:
             action_type=action_type,
             payload=payload,
             status=ActionStatus.PROPOSED,
-            created_at=datetime.now(timezone.utc),
+            created_at=datetime.now(UTC),
         )
 
     def approve(self, approver: str) -> "ActionRequest":
@@ -58,7 +58,7 @@ class ActionRequest:
             status=ActionStatus.APPROVED,
             created_at=self.created_at,
             approved_by=approver,
-            approved_at=datetime.now(timezone.utc),
+            approved_at=datetime.now(UTC),
         )
 
     def reject(self) -> "ActionRequest":
