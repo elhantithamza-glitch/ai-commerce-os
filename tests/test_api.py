@@ -40,3 +40,109 @@ def test_api_fails_closed_when_token_not_configured(monkeypatch):
         "/v1/connectors", headers={"Authorization": "Bearer anything"}
     )
     assert response.status_code == 503
+
+
+import base64
+import hashlib
+import hmac
+import json
+import time
+
+from app.services.accounts import StoreAccount, StoreAccountService
+
+
+class MemoryAccountRepository:
+    def __init__(self):
+        self.items = {}
+
+    def create(self, account):
+        self.items[account.id] = account
+        return account
+
+    def list_for_owner(self, owner_id):
+        return [item for item in self.items.values() if item.owner_id == owner_id]
+
+    def set_status(self, owner_id, account_id, status):
+        item = self.items.get(account_id)
+        if item is None or item.owner_id != owner_id:
+            return False
+        self.items[account_id] = StoreAccount(
+            item.id, item.owner_id, item.platform, item.external_account_id,
+            item.display_name, status,
+        )
+        return True
+
+
+def make_jwt(secret, subject, expires=None):
+    def encode(value):
+        raw = json.dumps(value, separators=(",", ":")).encode()
+        return base64.urlsafe_b64encode(raw).rstrip(b"=").decode()
+
+    header = encode({"alg": "HS256", "typ": "JWT"})
+    payload = encode({"sub": subject, "exp": expires or time.time() + 300})
+    signing = f"{header}.{payload}".encode()
+    signature = base64.urlsafe_b64encode(
+        hmac.new(secret.encode(), signing, hashlib.sha256).digest()
+    ).rstrip(b"=").decode()
+    return f"{header}.{payload}.{signature}"
+
+
+def test_account_api_is_owner_scoped_and_uses_verified_subject(monkeypatch):
+    secret = "test-signing-secret-at-least-32-bytes"
+    monkeypatch.setenv("AI_COMMERCE_JWT_SECRET", secret)
+    service = StoreAccountService(MemoryAccountRepository())
+    service.create(
+        account_id="existing", owner_id="user-b", platform="etsy",
+        external_account_id="shop-b",
+    )
+    client = TestClient(create_app(ConnectorRegistry(), service))
+    token = make_jwt(secret, "user-a")
+    response = client.get("/v1/accounts", headers={"Authorization": f"Bearer {token}"})
+    assert response.status_code == 200
+    assert response.json() == {"accounts": []}
+
+
+def test_account_api_create_uses_token_subject_not_request_owner(monkeypatch):
+    secret = "test-signing-secret-at-least-32-bytes"
+    monkeypatch.setenv("AI_COMMERCE_JWT_SECRET", secret)
+    service = StoreAccountService(MemoryAccountRepository())
+    client = TestClient(create_app(ConnectorRegistry(), service))
+    token = make_jwt(secret, "trusted-user")
+    response = client.post(
+        "/v1/accounts",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"platform": "shopify", "external_account_id": "shop-1"},
+    )
+    assert response.status_code == 201
+    assert response.json()["connection_status"] == "pending"
+    assert [a.owner_id for a in service.list_for_owner("trusted-user")] == ["trusted-user"]
+
+
+def test_account_api_hides_foreign_account_on_status_update(monkeypatch):
+    secret = "test-signing-secret-at-least-32-bytes"
+    monkeypatch.setenv("AI_COMMERCE_JWT_SECRET", secret)
+    service = StoreAccountService(MemoryAccountRepository())
+    service.create(
+        account_id="foreign", owner_id="other-user", platform="ebay",
+        external_account_id="seller-9",
+    )
+    client = TestClient(create_app(ConnectorRegistry(), service))
+    token = make_jwt(secret, "trusted-user")
+    response = client.patch(
+        "/v1/accounts/foreign/status",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"status": "connected"},
+    )
+    assert response.status_code == 404
+    assert service.list_for_owner("other-user")[0].connection_status == "pending"
+
+
+def test_user_auth_rejects_expired_or_tampered_jwt(monkeypatch):
+    secret = "test-signing-secret-at-least-32-bytes"
+    monkeypatch.setenv("AI_COMMERCE_JWT_SECRET", secret)
+    client = TestClient(create_app(ConnectorRegistry(), StoreAccountService(MemoryAccountRepository())))
+    expired = make_jwt(secret, "user-a", expires=time.time() - 10)
+    assert client.get("/v1/accounts", headers={"Authorization": f"Bearer {expired}"}).status_code == 401
+    valid = make_jwt(secret, "user-a")
+    tampered = valid[:-1] + ("a" if valid[-1] != "a" else "b")
+    assert client.get("/v1/accounts", headers={"Authorization": f"Bearer {tampered}"}).status_code == 401
