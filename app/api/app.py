@@ -6,7 +6,7 @@ from uuid import uuid4
 from fastapi import Depends, FastAPI, HTTPException, Query
 from pydantic import BaseModel, Field
 
-from app.api.auth import get_current_owner, require_api_token
+from app.api.auth import get_current_owner, get_service_owner, require_api_token
 from app.approvals.postgres import PostgresApprovalRepository
 from app.connectors.registry import ConnectorRegistry
 from app.queue.postgres import PostgresTaskQueue
@@ -45,8 +45,8 @@ def create_app(
 ) -> FastAPI:
     api = FastAPI(
         title="AI Commerce OS API",
-        version="0.2.0",
-        description="Read-only commerce operations API.",
+        version="0.3.0",
+        description="Approval-first commerce operations API with a read-only service bridge.",
         docs_url=None,
         redoc_url=None,
     )
@@ -89,6 +89,35 @@ def create_app(
             for item in service.list_for_owner(owner_id)
         ]}
 
+    @api.get("/v1/integration/accounts", tags=["integration"])
+    def integration_list_accounts(
+        owner_id: Annotated[str, Depends(get_service_owner)],
+        service: Annotated[StoreAccountService, Depends(accounts)],
+    ) -> dict[str, list[dict[str, str | None]]]:
+        """Read-only account inventory for the authenticated control-plane tenant."""
+        return {"accounts": [
+            {
+                "id": item.id,
+                "platform": item.platform,
+                "external_account_id": item.external_account_id,
+                "display_name": item.display_name,
+                "connection_status": item.connection_status,
+            }
+            for item in service.list_for_owner(owner_id)
+        ]}
+
+    @api.get("/v1/integration/connectors", tags=["integration"])
+    def integration_connector_statuses(
+        _: Annotated[str, Depends(get_service_owner)],
+    ) -> dict[str, dict[str, dict[str, str]]]:
+        """Read-only connector capability/status inventory for the control plane."""
+        return {
+            "connectors": {
+                platform: {"status": connector_status.value}
+                for platform, connector_status in registry.statuses().items()
+            }
+        }
+
     @api.post("/v1/accounts", status_code=201, tags=["accounts"])
     def create_account(
         payload: CreateAccountRequest,
@@ -129,7 +158,6 @@ def create_app(
         if not updated:
             raise HTTPException(status_code=404, detail="Account not found")
         return {"status": "updated"}
-
 
     def jobs() -> PostgresTaskQueue:
         if task_queue is None:
@@ -179,10 +207,7 @@ def create_app(
     ) -> dict:
         item = queue.retry_failed(job_id, owner_id)
         if item is None:
-            raise HTTPException(
-                status_code=404,
-                detail="Retryable failed job not found",
-            )
+            raise HTTPException(status_code=404, detail="Retryable failed job not found")
         return job_view(item)
 
     @api.get("/v1/jobs/{job_id}", tags=["jobs"])
