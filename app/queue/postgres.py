@@ -28,7 +28,11 @@ class PostgresTaskQueue:
             job_id=row["job_id"],
             user_id=row["user_id"],
             task_type=row["task_type"],
-            payload=row["payload"] if isinstance(row["payload"], dict) else json.loads(row["payload"]),
+            payload=(
+                row["payload"]
+                if isinstance(row["payload"], dict)
+                else json.loads(row["payload"])
+            ),
             status=JobStatus(row["status"]),
             attempts=row["attempts"],
             max_attempts=row["max_attempts"],
@@ -37,7 +41,11 @@ class PostgresTaskQueue:
             updated_at=row["updated_at"],
             locked_until=row["locked_until"],
             lease_token=row["lease_token"],
-            result=row["result"] if isinstance(row["result"], dict) or row["result"] is None else json.loads(row["result"]),
+            result=(
+                row["result"]
+                if isinstance(row["result"], dict) or row["result"] is None
+                else json.loads(row["result"])
+            ),
             last_error=row["last_error"],
         )
 
@@ -80,7 +88,7 @@ class PostgresTaskQueue:
         return self._record(row)
 
     def get(self, job_id: str) -> JobRecord | None:
-        with self._connection_factory() as connection, connection.cursor() as cursor:
+        with self._connection_factory() as connection, connection.cursor(row_factory=dict_row) as cursor:
             cursor.execute("SELECT * FROM jobs WHERE job_id = %s", (job_id,))
             row = cursor.fetchone()
         return self._record(row) if row else None
@@ -90,7 +98,7 @@ class PostgresTaskQueue:
             raise ValueError("lease must be positive")
         now = self._now()
         token = str(uuid4())
-        with self._connection_factory() as connection, connection.cursor() as cursor:
+        with self._connection_factory() as connection, connection.cursor(row_factory=dict_row) as cursor:
             cursor.execute(
                 """
                 UPDATE jobs
@@ -134,7 +142,7 @@ class PostgresTaskQueue:
         if lease.total_seconds() <= 0:
             raise ValueError("lease must be positive")
         now = self._now()
-        with self._connection_factory() as connection, connection.cursor() as cursor:
+        with self._connection_factory() as connection, connection.cursor(row_factory=dict_row) as cursor:
             cursor.execute(
                 """
                 UPDATE jobs SET locked_until = %s, updated_at = %s
@@ -157,7 +165,7 @@ class PostgresTaskQueue:
         except (TypeError, ValueError) as exc:
             raise ValueError("result must be JSON-serializable") from exc
         now = self._now()
-        with self._connection_factory() as connection, connection.cursor() as cursor:
+        with self._connection_factory() as connection, connection.cursor(row_factory=dict_row) as cursor:
             cursor.execute(
                 """
                 UPDATE jobs SET status = 'succeeded', result = %s::jsonb,
@@ -186,7 +194,7 @@ class PostgresTaskQueue:
         if retry_delay.total_seconds() < 0:
             raise ValueError("retry_delay cannot be negative")
         now = self._now()
-        with self._connection_factory() as connection, connection.cursor() as cursor:
+        with self._connection_factory() as connection, connection.cursor(row_factory=dict_row) as cursor:
             cursor.execute(
                 """
                 UPDATE jobs
@@ -207,7 +215,7 @@ class PostgresTaskQueue:
         return self._record(row)
 
     def cancel(self, job_id: str, user_id: str) -> bool:
-        with self._connection_factory() as connection, connection.cursor() as cursor:
+        with self._connection_factory() as connection, connection.cursor(row_factory=dict_row) as cursor:
             cursor.execute(
                 """
                 UPDATE jobs SET status = 'cancelled', updated_at = %s
