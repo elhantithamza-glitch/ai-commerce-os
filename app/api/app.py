@@ -161,6 +161,16 @@ def create_app(
             raise HTTPException(status_code=422, detail=str(exc)) from None
         return job_view(item)
 
+    @api.get("/v1/jobs/failed", tags=["jobs"])
+    def list_failed_jobs(
+        owner_id: Annotated[str, Depends(get_current_owner)],
+        queue: Annotated[PostgresTaskQueue, Depends(jobs)],
+        limit: int = Query(default=100, ge=1, le=200),
+    ) -> dict[str, list[dict]]:
+        return {"jobs": [
+            job_view(item) for item in queue.list_failed_for_owner(owner_id, limit=limit)
+        ]}
+
     @api.get("/v1/jobs/{job_id}", tags=["jobs"])
     def get_job(
         job_id: str,
