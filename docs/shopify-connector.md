@@ -29,3 +29,13 @@ Shopify requires the token to be sent in the `X-Shopify-Access-Token` header. Th
 ## Not yet production-ready
 
 This phase does not implement the Shopify OAuth install/callback routes, automatic token refresh scheduling, webhooks, adaptive GraphQL throttle-cost scheduling, or live-account verification. Encrypted token storage is currently a local SQLite prototype, not a distributed production token service. It does not connect to any store by itself. The adapter is read-only and must not be used as evidence of a live store connection until credentials and scopes are configured by the user.
+
+
+## Runtime registration
+
+The production API runtime registers the Shopify adapter automatically. With no
+Shopify environment configuration it reports `not_configured` to the read-only
+control-plane connector inventory; with a valid shop domain, access token, and
+at least one approved read scope it reports `ready`. This is configuration
+readiness only, not a live credential check. Registry construction performs no
+network request and does not connect to or modify a merchant store.
