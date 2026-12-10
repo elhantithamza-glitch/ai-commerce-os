@@ -1,5 +1,4 @@
 """FastAPI application factory; persistence and identity are injected by deployment."""
-from __future__ import annotations
 
 from typing import Annotated
 
