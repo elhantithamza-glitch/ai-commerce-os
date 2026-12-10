@@ -3,7 +3,7 @@
 ## Implementation order
 
 1. Shopify (first adapter implemented; read-only prototype).
-2. Etsy (read-only adapter prototype implemented; OAuth/token lifecycle pending).
+2. Etsy (read-only adapter and OAuth PKCE/token exchange helpers implemented; encrypted token lifecycle pending).
 3. Gumroad (planned).
 4. eBay (intentionally last, per project decision).
 
@@ -22,4 +22,4 @@ The platform-neutral adapter contract and explicit registry expose product, orde
 
 ## Production status
 
-Shopify has read-only product/order/sales reads, OAuth callback verification and scope checks, encrypted local token storage, cursor pagination, and bounded transient retries; production HTTP routes, server-side session storage, scheduled token refresh, distributed secret/token infrastructure, and live-account verification remain outstanding. Etsy has read-only listing/receipt/sales reads, offset pagination, and bounded transient retries; OAuth PKCE/callback, encrypted token storage, scheduled refresh, and live-account verification remain outstanding. Neither platform is connected to a live store. No store account has been connected and no store data has been accessed. SQLite remains a local prototype for memory and queue; distributed production infrastructure is separate work.
+Shopify has read-only product/order/sales reads, OAuth callback verification and scope checks, encrypted local token storage, cursor pagination, and bounded transient retries; production HTTP routes, server-side session storage, scheduled token refresh, distributed secret/token infrastructure, and live-account verification remain outstanding. Etsy has read-only listing/receipt/sales reads, offset pagination, bounded transient retries, PKCE authorization URL and token exchange helpers, and callback state verification; HTTP callback/session routes, encrypted token storage, scheduled refresh, and live-account verification remain outstanding. Neither platform is connected to a live store. No store account has been connected and no store data has been accessed. SQLite remains a local prototype for memory and queue; distributed production infrastructure is separate work.
