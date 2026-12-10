@@ -21,7 +21,7 @@
 - `POST /v1/jobs` enqueues only `research.prepare` and returns HTTP 202.
 - `GET /v1/jobs/{job_id}` returns status only to the owning JWT subject.
 - `POST /v1/jobs/{job_id}/cancel` cancels only queued jobs owned by the caller.
-- `GET /v1/jobs/failed?limit=100` lists terminal failed jobs for the authenticated owner; it does not retry or mutate them.
+- `GET /v1/jobs/failed?limit=100` lists terminal failed jobs for the authenticated owner.\n- `POST /v1/jobs/{job_id}/retry` requeues only an owner-owned terminal `research.prepare` failure; it resets attempts and clears the previous result/error. Other task types and non-failed jobs cannot be retried through this route.
 - The API runtime and worker share the same PostgreSQL queue. The task is validation/acknowledgement only; it does not run external research.
 
 ## Approval engine
