@@ -1,0 +1,1 @@
+"""eBay integration boundary. Live access is disabled until configured."""
