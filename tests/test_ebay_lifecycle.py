@@ -8,7 +8,6 @@ from app.integrations.ebay.lifecycle import EbayTokenLifecycle
 from app.integrations.ebay.oauth import EbayOAuthError, EbayTokenClient
 from app.integrations.ebay.token_store import EncryptedEbayTokenStore
 
-
 SCOPES = (
     "https://api.ebay.com/oauth/api_scope/sell.inventory.readonly",
     "https://api.ebay.com/oauth/api_scope/sell.fulfillment.readonly",
