@@ -98,7 +98,7 @@ def test_account_api_is_owner_scoped_and_uses_verified_subject(monkeypatch):
     client = TestClient(create_app(ConnectorRegistry(), service))
     token = make_jwt(secret, "user-a")
     response = client.get("/v1/accounts", headers={"Authorization": f"Bearer {token}"})
-    assert response.status_code == 200
+    assert response.status_code == 200, response.text
     assert response.json() == {"accounts": []}
 
 
