@@ -83,6 +83,19 @@ def test_postgres_queue_persistence_retry_lease_fencing_and_owner_cancel():
             terminal.job_id
         ]
         assert queue.list_failed_for_owner("owner-b") == []
+        assert queue.retry_failed(terminal.job_id, "owner-b") is None
+        retried = queue.retry_failed(terminal.job_id, "owner-a")
+        assert retried is not None
+        assert retried.status is JobStatus.QUEUED
+        assert retried.attempts == 0
+        assert retried.last_error is None
+        assert queue.retry_failed(terminal.job_id, "owner-a") is None
+
+        unsupported = queue.enqueue("owner-a", "other.task", {"safe": True}, max_attempts=1)
+        unsupported_claim = queue.claim_next()
+        assert unsupported_claim is not None and unsupported_claim.job_id == unsupported.job_id
+        queue.fail(unsupported.job_id, unsupported_claim.lease_token, "unsupported")
+        assert queue.retry_failed(unsupported.job_id, "owner-a") is None
     finally:
         with psycopg.connect(DATABASE_URL, autocommit=True) as admin:
             admin.execute(f'DROP SCHEMA IF EXISTS "{schema}" CASCADE')
