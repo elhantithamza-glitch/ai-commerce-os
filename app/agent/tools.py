@@ -9,6 +9,7 @@ class ToolSpec:
     handler: Callable[[dict], dict]
     side_effecting: bool = False
     description: str = ""
+    approval_action: str | None = None
 
 
 class ToolRegistry:
