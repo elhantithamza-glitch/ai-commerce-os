@@ -22,7 +22,7 @@ def create_app(registry: ConnectorRegistry) -> FastAPI:
         return {"status": "ok"}
 
     @api.get("/v1/connectors", dependencies=[Depends(require_api_token)], tags=["connectors"])
-    def connector_statuses() -> dict[str, dict[str, str]]:
+    def connector_statuses() -> dict[str, dict[str, dict[str, str]]]:
         return {
             "connectors": {
                 platform: {"status": status.value}
