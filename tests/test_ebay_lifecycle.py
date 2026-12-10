@@ -5,7 +5,7 @@ from cryptography.fernet import Fernet
 
 from app.integrations.ebay.config import EbayConfig
 from app.integrations.ebay.lifecycle import EbayTokenLifecycle
-from app.integrations.ebay.oauth import EbayTokenClient, EbayOAuthError
+from app.integrations.ebay.oauth import EbayOAuthError, EbayTokenClient
 from app.integrations.ebay.token_store import EncryptedEbayTokenStore
 
 
