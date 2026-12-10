@@ -1,13 +1,13 @@
 # Deployment foundation
 
 ## API runtime
-- Apply `migrations/001_initial.sql`, `migrations/002_task_queue.sql`, and `migrations/003_action_approvals.sql` to PostgreSQL before starting the API.
+- Apply `migrations/001_initial.sql`, `migrations/002_task_queue.sql`, and `migrations/003_action_approvals.sql`, `migrations/004_approval_events.sql` to PostgreSQL before starting the API.
 - Configure `DATABASE_URL`, `AI_COMMERCE_JWT_SECRET` (at least 32 random bytes), and an identity provider issuing HS256 JWTs with `sub` and `exp`.
 - Configure `AI_COMMERCE_JWT_ISSUER` and `AI_COMMERCE_JWT_AUDIENCE` to match the issuer and audience when available.
 - Start with `uvicorn app.api.runtime:create_runtime_app --factory --host 0.0.0.0 --port $PORT`.
 
 ## Worker process
-- Apply `migrations/001_initial.sql`, `migrations/002_task_queue.sql`, and `migrations/003_action_approvals.sql` before starting a worker.
+- Apply `migrations/001_initial.sql`, `migrations/002_task_queue.sql`, and `migrations/003_action_approvals.sql`, `migrations/004_approval_events.sql` before starting a worker.
 - Configure `DATABASE_URL` for the same PostgreSQL database used by the API.
 - Start the worker with `python -m app.worker.process`.
 - Optional settings: `WORKER_LEASE_SECONDS` (default 120, minimum 3), `WORKER_POLL_INTERVAL` (default 1 second), and `LOG_LEVEL` (default INFO).
