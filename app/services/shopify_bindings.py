@@ -5,7 +5,7 @@ import re
 from dataclasses import dataclass
 from typing import Protocol
 
-_SHOP_DOMAIN = re.compile(r"^[a-z0-9][a-z0-9-]*\\.myshopify\\.com$")
+_SHOP_DOMAIN = re.compile(r"^[a-z0-9][a-z0-9-]*\.myshopify\.com$")
 
 
 @dataclass(frozen=True, slots=True)
