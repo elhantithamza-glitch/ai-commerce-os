@@ -14,7 +14,7 @@ Do not expose Shopify product, order, or sales records through a tenant-authenti
 
 A connector `ready` status means configuration and required scopes are present; it is not a live credential check and is not proof of tenant ownership.
 
-## Tenant binding foundation (implemented on feature branch)
+## Tenant binding and connector resolution foundations (feature branch)
 
 - Migration `005_shopify_account_bindings.sql` adds an owner/account-scoped Shopify binding table.
 - A composite foreign key ensures the binding owner and account belong together.
@@ -22,13 +22,14 @@ A connector `ready` status means configuration and required scopes are present; 
 - Shop domains are normalized and validated as `*.myshopify.com`.
 - Pending bindings are not returned by the verified-binding resolver and must not be used to resolve credentials.
 - The binding table contains no OAuth access or refresh tokens.
+- `ShopifyTenantConnectorFactory` resolves credentials only after a verified owner/account binding, rejects missing credentials and rejects any write-capable or incomplete scopes.
 
-This is a persistence foundation only. It does not yet verify ownership, mark bindings verified, add callback routes, or expose merchant data.
+These are internal foundations only. They do not verify ownership, mark bindings verified, add callback routes, or expose merchant data. The local SQLite token vault remains a prototype, not a multi-instance production credential service.
 
 ## Required next implementation sequence
 
 1. Apply and test migration 005 against PostgreSQL 16.
-2. Wire a tenant-aware credential-provider interface that accepts only a verified owner/account binding.
+2. Replace the local SQLite vault with a shared encrypted credential provider backed by deployment-grade secret management/KMS.
 3. Persist one-time OAuth state bound to tenant, account, and shop; verify callback HMAC, state, shop domain, and exact approved read scopes.
 4. Mark a binding verified only after successful OAuth callback validation and durable credential storage.
 5. Add separate service JWT scopes for products, orders, and sales.
