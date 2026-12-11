@@ -5,7 +5,6 @@ from typing import Protocol
 
 from app.integrations.shopify.config import ShopifyConfig
 from app.integrations.shopify.connector import ShopifyConnector
-from app.services.shopify_bindings import ShopifyAccountBindingService
 
 _ALLOWED_SCOPES = frozenset({"read_products", "read_orders"})
 _REQUIRED_SCOPES = frozenset({"read_products", "read_orders"})
