@@ -19,8 +19,8 @@ class CredentialReader:
         self.bundle = bundle
         self.requested_domains = []
 
-    def get(self, shop_domain):
-        self.requested_domains.append(shop_domain)
+    def get_for_account(self, *, owner_id, account_id, shop_domain):
+        self.requested_domains.append((owner_id, account_id, shop_domain))
         return self.bundle
 
 
@@ -51,7 +51,9 @@ def test_factory_resolves_credentials_only_after_verified_owner_account_binding(
     assert connector.config.scopes == frozenset({"read_products", "read_orders"})
     assert connector.config.access_token == "secret-token"
     assert bindings.calls == [("tenant-a", "account-a")]
-    assert credentials.requested_domains == ["shop-a.myshopify.com"]
+    assert credentials.requested_domains == [
+        ("tenant-a", "account-a", "shop-a.myshopify.com")
+    ]
 
 
 def test_factory_fails_closed_for_missing_or_unverified_binding():
