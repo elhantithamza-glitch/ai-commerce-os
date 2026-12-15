@@ -15,11 +15,33 @@ CREATE TABLE IF NOT EXISTS shopify_account_bindings (
     CONSTRAINT shopify_binding_domain_format
         CHECK (
             shop_domain = lower(btrim(shop_domain))
-            AND shop_domain ~ '^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\\.myshopify\\.com
+            AND shop_domain ~ '^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.myshopify\.compending' AND verified_at IS NULL)
+            OR (verification_status = 'verified' AND verified_at IS NOT NULL)
+        ),
+    CONSTRAINT shopify_binding_account_owner_fk
+        FOREIGN KEY (owner_id, account_id)
+        REFERENCES store_accounts (owner_id, id)
+        ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS shopify_account_bindings_owner_idx
+    ON shopify_account_bindings (owner_id, account_id);
+
         ),
     CONSTRAINT shopify_binding_verification_timestamp
         CHECK (
             (verification_status = 'pending' AND verified_at IS NULL)
+            OR (verification_status = 'verified' AND verified_at IS NOT NULL)
+        ),
+    CONSTRAINT shopify_binding_account_owner_fk
+        FOREIGN KEY (owner_id, account_id)
+        REFERENCES store_accounts (owner_id, id)
+        ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS shopify_account_bindings_owner_idx
+    ON shopify_account_bindings (owner_id, account_id);
+pending' AND verified_at IS NULL)
             OR (verification_status = 'verified' AND verified_at IS NOT NULL)
         ),
     CONSTRAINT shopify_binding_account_owner_fk
