@@ -1,6 +1,7 @@
 """Tenant-scoped encrypted PostgreSQL storage for Shopify OAuth credentials."""
 from __future__ import annotations
 
+import hashlib
 import json
 from collections.abc import Callable
 from typing import Any
@@ -60,10 +61,13 @@ class PostgresShopifyCredentialStore:
 
     def save_for_account(
         self, *, owner_id: str, account_id: str, shop_domain: str,
-        token_bundle: dict[str, Any],
+        token_bundle: dict[str, Any], oauth_state: str,
     ) -> None:
         if not owner_id.strip() or not account_id.strip():
             raise ValueError("owner and account IDs are required")
+        if not isinstance(oauth_state, str) or len(oauth_state) < 32:
+            raise ValueError("high-entropy OAuth state is required")
+        state_hash = hashlib.sha256(oauth_state.encode("utf-8")).hexdigest()
         encrypted = self._cipher.encrypt(self._validate_bundle(shop_domain, token_bundle))
         query = """
             INSERT INTO shopify_account_credentials
@@ -73,10 +77,17 @@ class PostgresShopifyCredentialStore:
                    NOW() + (%s * INTERVAL '1 second'),
                    NOW() + (%s * INTERVAL '1 second')
             FROM shopify_account_bindings AS b
+            JOIN shopify_oauth_states AS s
+              ON s.owner_id = b.owner_id
+             AND s.account_id = b.account_id
+             AND s.shop_domain = b.shop_domain
             WHERE b.owner_id = %s
               AND b.account_id = %s
               AND b.shop_domain = %s
-              AND b.verification_status = 'verified'
+              AND b.verification_status = 'pending'
+              AND s.state_hash = %s
+              AND s.consumed_at IS NOT NULL
+              AND s.expires_at > NOW()
             ON CONFLICT (account_id) DO UPDATE SET
                 encrypted_payload = EXCLUDED.encrypted_payload,
                 access_expires_at = EXCLUDED.access_expires_at,
@@ -96,11 +107,14 @@ class PostgresShopifyCredentialStore:
                     owner_id,
                     account_id,
                     shop_domain,
+                    state_hash,
                 ),
             )
             row = cursor.fetchone()
         if row is None:
-            raise LookupError("Verified Shopify binding not found for authenticated account")
+            raise LookupError(
+                "Consumed OAuth state and pending Shopify binding not found for authenticated account"
+            )
 
     def get_for_account(
         self, *, owner_id: str, account_id: str, shop_domain: str
