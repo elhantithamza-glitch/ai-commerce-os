@@ -60,15 +60,18 @@ def test_postgres_vault_encrypts_and_scopes_save_to_verified_owner_account():
     )
     store.save_for_account(
         owner_id="tenant-a", account_id="account-a",
-        shop_domain="shop-a.myshopify.com", token_bundle=token_bundle(),
+        shop_domain="shop-a.myshopify.com", token_bundle=token_bundle(), oauth_state="a" * 48,
     )
     query, params = cursor.calls[0]
-    assert "verification_status = 'verified'" in query
+    assert "verification_status = 'pending'" in query
+    assert "s.consumed_at IS NOT NULL" in query
+    assert "s.expires_at > NOW()" in query
     assert "b.owner_id = %s" in query and "b.account_id = %s" in query
     assert b"access-secret" not in params[0]
     assert b"refresh-secret" not in params[0]
     assert params[1:] == (
-        3600, 7776000, "tenant-a", "account-a", "shop-a.myshopify.com"
+        3600, 7776000, "tenant-a", "account-a", "shop-a.myshopify.com",
+        __import__("hashlib").sha256(("a" * 48).encode()).hexdigest(),
     )
 
 
@@ -80,7 +83,7 @@ def test_postgres_vault_refuses_to_save_without_verified_binding():
     with pytest.raises(LookupError, match="Verified Shopify binding"):
         store.save_for_account(
             owner_id="tenant-a", account_id="account-a",
-            shop_domain="shop-a.myshopify.com", token_bundle=token_bundle(),
+            shop_domain="shop-a.myshopify.com", token_bundle=token_bundle(), oauth_state="b" * 48,
         )
 
 
@@ -125,7 +128,7 @@ def test_postgres_vault_rejects_invalid_bundle_and_domain():
     with pytest.raises(ValueError, match="required"):
         store.save_for_account(
             owner_id="tenant-a", account_id="account-a",
-            shop_domain="bad.example.com", token_bundle=token_bundle(),
+            shop_domain="bad.example.com", token_bundle=token_bundle(), oauth_state="c" * 48,
         )
 
 
