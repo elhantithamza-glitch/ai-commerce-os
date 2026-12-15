@@ -14,6 +14,12 @@ class FakeCursor:
         self.row = row
         self.calls = []
 
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        return False
+
     def execute(self, query, params):
         self.calls.append((query, params))
 
