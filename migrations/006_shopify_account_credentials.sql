@@ -12,7 +12,7 @@ CREATE TABLE IF NOT EXISTS shopify_account_credentials (
     CONSTRAINT shopify_credentials_domain_format
         CHECK (
             shop_domain = lower(btrim(shop_domain))
-            AND shop_domain ~ '^[a-z0-9]([a-z0-9-]*[a-z0-9])?\\.myshopify\\.com$'
+            AND shop_domain ~ '^[a-z0-9]([a-z0-9-]*[a-z0-9])?\.myshopify\.com$'
         ),
     CONSTRAINT shopify_credentials_owner_account_fk
         FOREIGN KEY (owner_id, account_id)
