@@ -104,7 +104,7 @@ def test_callback_completes_hmac_state_token_exchange_and_binding():
 
 
 def test_callback_rejects_bad_hmac_before_consuming_state():
-    service, state, tokens, credentials, bindings = make_service()
+    service, state, tokens, credentials, _ = make_service()
     query = signed_query()
     query["hmac"] = "0" * 64
     with pytest.raises(ShopifyOAuthError, match="signature"):
@@ -115,7 +115,7 @@ def test_callback_rejects_bad_hmac_before_consuming_state():
 
 
 def test_callback_rejects_invalid_or_replayed_state_before_token_exchange():
-    service, state, tokens, credentials, bindings = make_service(state_valid=False)
+    service, state, tokens, credentials, _ = make_service(state_valid=False)
     with pytest.raises(ShopifyOAuthError, match="state"):
         service.complete(
             owner_id="tenant-a", account_id="account-a", query=signed_query()
@@ -129,7 +129,7 @@ def test_callback_rejects_invalid_or_replayed_state_before_token_exchange():
     "read_products", "read_products read_orders write_products", "write_orders",
 ])
 def test_callback_rejects_missing_or_write_capable_scopes(scope):
-    service, state, tokens, credentials, bindings = make_service(
+    service, _, _, credentials, bindings = make_service(
         bundle={
             "access_token": "access-secret",
             "expires_in": 3600,
@@ -147,7 +147,7 @@ def test_callback_rejects_missing_or_write_capable_scopes(scope):
 
 
 def test_callback_removes_credentials_if_binding_verification_fails():
-    service, state, tokens, credentials, bindings = make_service(binding_fail=True)
+    service, _, _, credentials, bindings = make_service(binding_fail=True)
     with pytest.raises(RuntimeError, match="binding verification failed"):
         service.complete(
             owner_id="tenant-a", account_id="account-a", query=signed_query()
