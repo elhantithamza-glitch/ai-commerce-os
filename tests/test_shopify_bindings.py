@@ -51,6 +51,7 @@ def test_register_pending_normalizes_shop_domain_and_does_not_verify():
 @pytest.mark.parametrize("domain", [
     "", "https://my-shop.myshopify.com", "my-shop.example.com",
     "my shop.myshopify.com", "my-shop.myshopify.com/path",
+    "-my-shop.myshopify.com", "my-shop-.myshopify.com", "a--.myshopify.com",
 ])
 def test_register_pending_rejects_invalid_shop_domains(domain):
     service = ShopifyAccountBindingService(MemoryBindingRepository())
