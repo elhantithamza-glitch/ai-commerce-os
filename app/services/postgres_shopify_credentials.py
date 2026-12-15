@@ -20,7 +20,7 @@ class ShopifyCredentialStoreError(RuntimeError):
 
 
 class PostgresShopifyCredentialStore:
-    """Persist encrypted token bundles, scoped to a verified owner/account binding.
+    """Persist encrypted token bundles after consuming a tenant-bound OAuth state.
 
     The Fernet key must be supplied from a secret manager or environment variable;
     it is never stored in PostgreSQL. This class deliberately has no domain-only
