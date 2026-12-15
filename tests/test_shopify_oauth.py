@@ -49,6 +49,16 @@ def test_token_exchange_requests_expiring_offline_token_and_refresh():
     assert calls[1][1]["grant_type"] == "refresh_token"
 
 
+@pytest.mark.parametrize("shop", [
+    "-demo.myshopify.com", "demo-.myshopify.com", "demo_store.myshopify.com",
+    "demo.example.com", "demo.myshopify.com/path",
+])
+def test_oauth_rejects_malformed_shop_domains(shop):
+    client = ShopifyTokenClient("id", "secret", transport=lambda *args: {})
+    with pytest.raises(ShopifyOAuthError, match="domain"):
+        client.exchange_code(shop, "code")
+
+
 def test_oauth_rejects_invalid_shop_and_incomplete_token_response():
     client = ShopifyTokenClient("id", "secret", transport=lambda *args: {"access_token": "x"})
     with pytest.raises(ShopifyOAuthError, match="domain"):
