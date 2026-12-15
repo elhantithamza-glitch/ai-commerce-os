@@ -61,11 +61,15 @@ def build_authorization_url(
     return f"https://{shop}/admin/oauth/authorize?{urlencode(params)}"
 
 
-def verify_oauth_callback(query: dict[str, str], client_secret: str, expected_state: str) -> str:
-    """Validate Shopify callback HMAC and session state; return validated shop domain."""
-    if not client_secret or not expected_state:
-        raise ShopifyOAuthError("OAuth configuration or session state is missing")
-    if not hmac.compare_digest(query.get("state", ""), expected_state):
+def verify_oauth_callback(
+    query: dict[str, str], client_secret: str, expected_state: str | None
+) -> str:
+    """Validate Shopify callback HMAC and optional session state; return shop domain."""
+    if not client_secret:
+        raise ShopifyOAuthError("OAuth configuration is missing")
+    if expected_state is not None and not hmac.compare_digest(
+        query.get("state", ""), expected_state
+    ):
         raise ShopifyOAuthError("OAuth state validation failed")
     shop = query.get("shop", "")
     if not validate_shop_domain(shop):
