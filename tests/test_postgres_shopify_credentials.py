@@ -127,3 +127,18 @@ def test_postgres_vault_rejects_invalid_bundle_and_domain():
             owner_id="tenant-a", account_id="account-a",
             shop_domain="bad.example.com", token_bundle=token_bundle(),
         )
+
+
+def test_postgres_vault_rejects_decryption_with_wrong_key():
+    stored_key = Fernet.generate_key().decode()
+    wrong_key = Fernet.generate_key().decode()
+    encrypted = Fernet(stored_key.encode()).encrypt(
+        json.dumps(token_bundle()).encode()
+    )
+    store = PostgresShopifyCredentialStore(
+        lambda: FakeConnection(FakeCursor((encrypted,))), wrong_key
+    )
+    with pytest.raises(ShopifyCredentialStoreError, match="could not be decrypted"):
+        store.get_for_account(
+            owner_id="tenant-a", account_id="account-a", shop_domain="shop-a.myshopify.com"
+        )
