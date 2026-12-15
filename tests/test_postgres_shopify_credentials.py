@@ -1,3 +1,4 @@
+import hashlib
 import json
 
 import pytest
@@ -53,7 +54,7 @@ def token_bundle(**overrides):
     return result
 
 
-def test_postgres_vault_encrypts_and_scopes_save_to_verified_owner_account():
+def test_postgres_vault_encrypts_and_scopes_save_to_pending_owner_account_after_state_consumption():
     cursor = FakeCursor(("account-a",))
     store = PostgresShopifyCredentialStore(
         lambda: FakeConnection(cursor), Fernet.generate_key().decode()
@@ -71,7 +72,7 @@ def test_postgres_vault_encrypts_and_scopes_save_to_verified_owner_account():
     assert b"refresh-secret" not in params[0]
     assert params[1:] == (
         3600, 7776000, "tenant-a", "account-a", "shop-a.myshopify.com",
-        __import__("hashlib").sha256(("a" * 48).encode()).hexdigest(),
+        hashlib.sha256(("a" * 48).encode()).hexdigest(),
     )
 
 
@@ -80,7 +81,7 @@ def test_postgres_vault_refuses_to_save_without_verified_binding():
     store = PostgresShopifyCredentialStore(
         lambda: FakeConnection(cursor), Fernet.generate_key().decode()
     )
-    with pytest.raises(LookupError, match="Verified Shopify binding"):
+    with pytest.raises(LookupError, match="Consumed OAuth state"):
         store.save_for_account(
             owner_id="tenant-a", account_id="account-a",
             shop_domain="shop-a.myshopify.com", token_bundle=token_bundle(), oauth_state="b" * 48,
@@ -123,7 +124,7 @@ def test_postgres_vault_rejects_invalid_bundle_and_domain():
     with pytest.raises(ValueError, match="complete"):
         store.save_for_account(
             owner_id="tenant-a", account_id="account-a",
-            shop_domain="shop-a.myshopify.com", token_bundle={"access_token": "partial"},
+            shop_domain="shop-a.myshopify.com", token_bundle={"access_token": "partial"}, oauth_state="c" * 48,
         )
     with pytest.raises(ValueError, match="required"):
         store.save_for_account(
