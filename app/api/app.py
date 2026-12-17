@@ -42,6 +42,8 @@ def create_app(
     account_service: StoreAccountService | None = None,
     approval_repository: PostgresApprovalRepository | None = None,
     task_queue: PostgresTaskQueue | None = None,
+    shopify_oauth_callback: ShopifyOAuthCallbackService | None = None,
+    shopify_oauth_state_resolver=None,
 ) -> FastAPI:
     api = FastAPI(
         title="AI Commerce OS API",
