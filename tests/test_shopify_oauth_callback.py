@@ -147,7 +147,7 @@ def test_callback_rejects_missing_or_write_capable_scopes(scope):
 
 
 def test_callback_removes_credentials_if_binding_verification_fails():
-    service, _, _, credentials, bindings = make_service(binding_fail=True)
+    service, _, _, credentials, _bindings = make_service(binding_fail=True)
     with pytest.raises(RuntimeError, match="binding verification failed"):
         service.complete(
             owner_id="tenant-a", account_id="account-a", query=signed_query()
