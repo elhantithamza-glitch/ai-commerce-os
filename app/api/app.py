@@ -63,6 +63,14 @@ def create_app(
             result = complete_shopify_callback_from_state(
                 shopify_oauth_callback, shopify_oauth_state_resolver, query=query
             )
+            if account_service is not None:
+                updated = account_service.set_status(
+                    owner_id=result.owner_id,
+                    account_id=result.account_id,
+                    status="connected",
+                )
+                if not updated:
+                    raise LookupError("Connected Shopify account record was not found")
         except ShopifyOAuthError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from None
         except (ValueError, LookupError):
