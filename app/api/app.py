@@ -9,8 +9,13 @@ from pydantic import BaseModel, Field
 from app.api.auth import get_current_owner, get_service_owner, require_api_token
 from app.approvals.postgres import PostgresApprovalRepository
 from app.connectors.registry import ConnectorRegistry
+from app.integrations.shopify.oauth import ShopifyOAuthError
 from app.queue.postgres import PostgresTaskQueue
-from app.services.accounts import StoreAccountService\nfrom app.integrations.shopify.oauth import ShopifyOAuthError\nfrom app.services.shopify_oauth_callback import (\n    ShopifyOAuthCallbackService, complete_shopify_callback_from_state,\n)
+from app.services.accounts import StoreAccountService
+from app.services.shopify_oauth_callback import (
+    ShopifyOAuthCallbackService,
+    complete_shopify_callback_from_state,
+)
 
 
 class CreateAccountRequest(BaseModel):

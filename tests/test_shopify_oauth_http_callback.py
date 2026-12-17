@@ -12,7 +12,6 @@ from app.services.shopify_oauth_callback import (
     complete_shopify_callback_from_state,
 )
 
-
 SECRET = "shopify-test-client-secret"
 
 
