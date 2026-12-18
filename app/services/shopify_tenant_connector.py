@@ -17,7 +17,9 @@ class ShopifyBindingResolver(Protocol):
 
 
 class ShopifyCredentialReader(Protocol):
-    def get(self, shop_domain: str) -> dict | None: ...
+    def get_for_account(
+        self, *, owner_id: str, account_id: str, shop_domain: str
+    ) -> dict | None: ...
 
 
 class ShopifyTenantConnectorFactory:
@@ -48,7 +50,11 @@ class ShopifyTenantConnectorFactory:
         if binding is None:
             raise LookupError("Verified Shopify account binding not found")
 
-        bundle = self._credentials.get(binding.shop_domain)
+        bundle = self._credentials.get_for_account(
+            owner_id=owner_id,
+            account_id=account_id,
+            shop_domain=binding.shop_domain,
+        )
         if bundle is None:
             raise LookupError("Shopify credentials are not available for this account")
 
