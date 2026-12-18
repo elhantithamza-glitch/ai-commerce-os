@@ -3,14 +3,19 @@
 from typing import Annotated, Literal
 from uuid import uuid4
 
-from fastapi import Depends, FastAPI, HTTPException, Query
+from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
 from app.api.auth import get_current_owner, get_service_owner, require_api_token
 from app.approvals.postgres import PostgresApprovalRepository
 from app.connectors.registry import ConnectorRegistry
+from app.integrations.shopify.oauth import ShopifyOAuthError
 from app.queue.postgres import PostgresTaskQueue
 from app.services.accounts import StoreAccountService
+from app.services.shopify_oauth_callback import (
+    ShopifyOAuthCallbackService,
+    complete_shopify_callback_from_state,
+)
 
 
 class CreateAccountRequest(BaseModel):
@@ -42,6 +47,8 @@ def create_app(
     account_service: StoreAccountService | None = None,
     approval_repository: PostgresApprovalRepository | None = None,
     task_queue: PostgresTaskQueue | None = None,
+    shopify_oauth_callback: ShopifyOAuthCallbackService | None = None,
+    shopify_oauth_state_resolver=None,
 ) -> FastAPI:
     api = FastAPI(
         title="AI Commerce OS API",
@@ -50,6 +57,36 @@ def create_app(
         docs_url=None,
         redoc_url=None,
     )
+
+    @api.get("/v1/oauth/shopify/callback", tags=["shopify-oauth"])
+    def shopify_oauth_callback_endpoint(request: Request):
+        """Complete Shopify OAuth using signed query data and server-side state."""
+        if shopify_oauth_callback is None or shopify_oauth_state_resolver is None:
+            raise HTTPException(status_code=503, detail="Shopify OAuth is not configured")
+        query = dict(request.query_params)
+        try:
+            result = complete_shopify_callback_from_state(
+                shopify_oauth_callback, shopify_oauth_state_resolver, query=query
+            )
+            if account_service is not None:
+                updated = account_service.set_status(
+                    owner_id=result.owner_id,
+                    account_id=result.account_id,
+                    status="connected",
+                )
+                if not updated:
+                    raise LookupError("Connected Shopify account record was not found")
+        except ShopifyOAuthError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from None
+        except (ValueError, LookupError):
+            raise HTTPException(status_code=400, detail="Shopify OAuth callback could not be completed") from None
+        return {
+            "status": "connected",
+            "account_id": result.account_id,
+            "shop_domain": result.shop_domain,
+            "granted_scopes": sorted(result.granted_scopes),
+            "verification_status": result.verification_status,
+        }
 
     @api.get("/health", tags=["system"])
     def health() -> dict[str, str]:

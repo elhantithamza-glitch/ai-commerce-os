@@ -74,3 +74,27 @@ class ShopifyOAuthStateStore:
             cursor.execute(query, (digest, owner_id, account_id, shop_domain))
             row = cursor.fetchone()
         return row is not None
+
+
+    def resolve_identity(self, *, shop_domain: str, state: str) -> tuple[str, str] | None:
+        """Resolve the tenant/account for a signed callback without consuming state.
+
+        The caller must validate Shopify's callback HMAC before calling this
+        method. The callback service subsequently consumes the same state
+        atomically, so concurrent/replayed callbacks cannot complete twice.
+        """
+        if not validate_shop_domain(shop_domain):
+            raise ValueError("valid Shopify shop domain is required")
+        digest = self._state_hash(state)
+        query = """
+            SELECT owner_id, account_id
+            FROM shopify_oauth_states
+            WHERE state_hash = %s
+              AND shop_domain = %s
+              AND consumed_at IS NULL
+              AND expires_at > NOW()
+        """
+        with self._connection_factory() as connection, connection.cursor() as cursor:
+            cursor.execute(query, (digest, shop_domain))
+            row = cursor.fetchone()
+        return (row[0], row[1]) if row is not None else None

@@ -119,3 +119,28 @@ class ShopifyOAuthCallbackService:
             granted_scopes=granted_scopes,
             verification_status=binding.verification_status,
         )
+
+
+class OAuthStateIdentityResolver(Protocol):
+    def resolve_identity(
+        self, *, shop_domain: str, state: str
+    ) -> tuple[str, str] | None: ...
+
+
+# Add this method to ShopifyOAuthCallbackService through a small subclass-free
+# helper so the HTTP layer never trusts owner/account identifiers from a URL.
+def complete_shopify_callback_from_state(
+    service: ShopifyOAuthCallbackService,
+    identity_resolver: OAuthStateIdentityResolver,
+    *,
+    query: dict[str, str],
+) -> ShopifyOAuthConnectionResult:
+    """Authenticate Shopify's signed callback, resolve its tenant, then consume state."""
+    shop_domain = verify_oauth_callback(query, service._client_secret, None)
+    identity = identity_resolver.resolve_identity(
+        shop_domain=shop_domain, state=query.get("state", "")
+    )
+    if identity is None:
+        raise ShopifyOAuthError("OAuth state is invalid, expired, or already used")
+    owner_id, account_id = identity
+    return service.complete(owner_id=owner_id, account_id=account_id, query=query)
